@@ -238,33 +238,38 @@ steps, same augmentation and loss, no checkpoint selection on validation. Burn-c
 Chosen: fine-tuned Prithvi; paired bootstrap +0.05 IoU over both baselines, CI above zero. It does
 not transfer to post-harvest Punjab without local labels. Full write-up: [BURN_SCARS.md](BURN_SCARS.md).
 
-## 12. Speech recognition for Hindi questions (Phase 3)
+## 12. Delhi smoke: one gradient-boosted model vs weather model + additive fire term
 
-faster-whisper on 100 FLEURS Hindi utterances (CPU, int8): tiny WER 1.06, base 1.04 (mostly Urdu
-script), **small 0.57** (CER 0.26, chosen). Text-to-speech: the browser's built-in voices, not a
-model (no licence, no server cost). Details: [VOICE.md](VOICE.md).
+| 2025 test, MAE µg/m³ | All days | Smoky weeks |
+| --- | --- | --- |
+| Season average for that week | 34.7 | 49.0 |
+| LightGBM, weather only | 33.2 | 49.5 |
+| **LightGBM weather + non-negative log-linear fire term (backfitting)** | **32.6** | **46.7** |
 
-## 13. Small LLM: prompting vs LoRA fine-tuning (Phase 3)
+A single LightGBM with fire counts as features (monotone constraints included) was worse than
+weather alone on 2024 and 2025: VIIRS counts fell ~10x, trees can't extrapolate to unseen count
+levels, and they used the counts as a proxy for the week of the season. The additive model keeps
+the fire effect on a smooth log scale and makes the counterfactual share well defined. Details:
+[SMOKE.md](SMOKE.md).
 
-Answers passing the citation and number guardrails (37 answerable questions): Qwen2.5-0.5B base
-0/37, 1.5B base 1/37, **0.5B + LoRA 19/37**. But the fine-tuned answers carry fewer key facts than
-plain quotes (fact recall 0.61 vs 0.79), so quote mode stays the default. Details:
-[FINE_TUNING.md](FINE_TUNING.md).
+## 13. Unreported burns: learned model vs a single hand-made signal
 
-## 14. Preference tuning: SFT vs SFT + DPO (Phase 4)
+Leave-one-area-out AUC against VIIRS-detected blocks:
 
-| Qwen2.5-0.5B variant | Guardrail-passing answers | Wrong refusals | Correct refusals (3 near-miss unanswerable) | Key facts vs quotes on same questions |
-| --- | --- | --- | --- | --- |
-| LoRA (SFT) | 19 / 37 | 17 | 3 / 3 | 12 vs 20 |
-| LoRA + DPO | 37 / 37 | 0 | 0 / 3 | 26 vs 38 |
+| Held-out area | LightGBM (29 change features, PU labels) | Newly-dark share only |
+| --- | --- | --- |
+| Tarn Taran-Amritsar | 0.830 | 0.820 |
+| Sangrur-Patiala | 0.859 | 0.851 |
+| Kaithal-Kurukshetra | **0.793** | 0.656 |
 
-DPO removed the failure it was given pairs for and overshot on the opposite one. Neither replaces
-quote mode as the default. Details: [FINE_TUNING.md, section 5](FINE_TUNING.md).
+The learned model is chosen because it holds up where the hand-made rule breaks (Kaithal). The
+Elkan-Noto correction for counting missed fires was tried and rejected (c = 0.004, implying VIIRS sees
+under 1% of burns, which is absurd). Details: [HIDDEN_FIRES.md](HIDDEN_FIRES.md).
 
-## 15. Choosing the judge model (Phase 4)
+## 14. Removed experiments
 
-Phi-3.5-mini (3.8B, MIT) was chosen over a bigger Qwen because a judge from the *same family* as
-the answering models tends to favour its own style, and because it fits in memory next to nothing
-else on a 2-core, 6 GB machine. Meta-evaluation: 95% of verbatim quotes judged supported
-(faithfulness usable), relevance agreement with the key-fact check kappa 0.18-0.53 (not usable as
-the headline metric). Details: [RAG.md, section 5](RAG.md).
+A scheme Q&A assistant was built and later removed because officers in this workflow rarely need
+it. Its model choices (Whisper small for Hindi speech, WER 0.57; Qwen2.5-0.5B with LoRA, 19/37
+guardrail-passing answers vs 0/37 base; DPO, which removed wrong refusals but also correct ones;
+Phi-3.5-mini as an LLM judge, usable for faithfulness only) are documented in the git history
+with their evaluations.

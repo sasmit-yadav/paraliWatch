@@ -20,7 +20,10 @@ from parali.app.store import Store
 
 mcp = MCPServer(
     "parali-watch",
-    instructions="Crop-residue fire risk forecasts, explanations and bulletins for Punjab and Haryana.",
+    instructions=(
+        "Crop-residue fire risk forecasts, explanations, bulletins, smoke reaching Delhi and "
+        "possible unreported burns for Punjab and Haryana."
+    ),
 )
 
 
@@ -108,6 +111,37 @@ def daily_bulletin(date: str | None = None) -> dict:
 
     d = _day(date)
     return (bulletin.load(d) or bulletin.generate(d)).model_dump(mode="json")
+
+
+@mcp.tool()
+def delhi_smoke(date: str | None = None) -> dict:
+    """Delhi's PM2.5 that day (measured if published, and modelled), the share added by crop fires
+    as a low-high range, the districts the smoke came from, and the next 3 days."""
+    d = _day(date)
+    out = _store_for(d).smoke_day(d)
+    if out is None:
+        return {"error": f"No smoke estimate for {d}"}
+    return {"day": out["day"], "next": out["next"]}
+
+
+@mcp.tool()
+def unreported_burns(date: str | None = None) -> dict:
+    """Possible unreported burns in the three Sentinel-2 study areas: places that changed like a
+    burned field with no VIIRS fire within ~1 km. Places to check, not confirmed fires."""
+    d = _day(date)
+    g = _store_for(d).unreported_geojson(d)
+    return {
+        "window": g["window"],
+        "top_places": [
+            {
+                "area": f["properties"]["area"],
+                "lon": f["geometry"]["coordinates"][0],
+                "lat": f["geometry"]["coordinates"][1],
+                "score": f["properties"]["score"],
+            }
+            for f in g["features"][:30]
+        ],
+    }
 
 
 def main() -> None:

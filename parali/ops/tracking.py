@@ -6,7 +6,8 @@
   app should serve. A new version only becomes champion if it beats the current one on the
   *validation* season (the test season is for reporting, never for choosing).
 - `backfill` loads every experiment already recorded in eval/ (7 forecast model families, the
-  burn-scar runs, the speech models, the LoRA model) so the whole project is browsable in one UI.
+  burn-scar runs, the Delhi smoke model, the unreported-burn model) so the whole project is
+  browsable in one UI.
 
 Usage:
   python -m parali.ops.tracking backfill     # log everything in eval/ and register the model
@@ -158,42 +159,30 @@ def backfill(force: bool = False) -> dict:
         n += 1
     counts["burn-scars"] = n
 
-    # 4. speech recognition
-    asr = EVAL / "voice" / "asr_results.json"
-    if asr.exists():
-        _experiment(mlflow, "speech-to-text")
-        for name, r in _read(asr).items():
-            with mlflow.start_run(run_name=f"whisper-{name}"):
-                mlflow.log_params({"model": name, "utterances": r["utterances"]})
-                mlflow.log_metrics(
-                    {"wer": r["wer"], "cer": r["cer"], "real_time_factor": r["real_time_factor"]}
-                )
-        counts["speech-to-text"] = len(_read(asr))
+    # 4. Delhi smoke model: season errors per method, and the fires' share
+    smoke = EVAL / "smoke" / "metrics.json"
+    if smoke.exists():
+        _experiment(mlflow, "delhi-smoke")
+        m = _read(smoke)
+        for season, r in m["seasons"].items():
+            with mlflow.start_run(run_name=f"smoke-{season}"):
+                mlflow.log_param("season", season)
+                for method in ("season_average", "weather_only", "weather_and_fires", "yesterday_measured"):
+                    mlflow.log_metrics({f"{method}_{k}": float(v) for k, v in r[method].items()})
+                mlflow.log_metrics({k: float(v) for k, v in r.items() if k.startswith("fire_share")})
+                mlflow.log_artifact(str(smoke))
+        counts["delhi-smoke"] = len(m["seasons"])
 
-    # 5. answer LLM: base vs LoRA (and the LoRA training curve)
-    _experiment(mlflow, "answer-llm")
-    n = 0
-    for f in sorted((EVAL / "rag").glob("answer_results_*.json")):
-        s = _read(f)["summary"]
-        with mlflow.start_run(run_name=f.stem.removeprefix("answer_results_")):
-            mlflow.log_param("llm_model", s.get("llm_model") or "none (quotes)")
-            mlflow.log_metrics(
-                {k: float(v) for k, v in s.items() if isinstance(v, (int, float)) and v is not None}
-            )
-            if "lora" in f.stem and (EVAL / "tune" / "train_log.json").exists():
-                t = _read(EVAL / "tune" / "train_log.json")
-                mlflow.log_params(
-                    {
-                        "lora_r": t["lora"]["r"],
-                        "lora_alpha": t["lora"]["alpha"],
-                        "epochs": t["epochs"],
-                        "train_examples": t["examples"],
-                    }
-                )
-                for step in t["loss_curve"]:
-                    mlflow.log_metric("train_loss", step["loss"], step=step["step"])
-        n += 1
-    counts["answer-llm"] = n
+    # 5. possible unreported burns: leave-one-area-out ranking quality
+    hidden = EVAL / "hidden_fires" / "metrics.json"
+    if hidden.exists():
+        _experiment(mlflow, "unreported-burns")
+        m = _read(hidden)
+        areas = [k for k, v in m.items() if isinstance(v, dict) and "auc" in v]
+        for area in areas:
+            with mlflow.start_run(run_name=f"held-out-{area}"):
+                mlflow.log_metrics({k: float(v) for k, v in m[area].items()})
+        counts["unreported-burns"] = len(areas)
     return counts
 
 

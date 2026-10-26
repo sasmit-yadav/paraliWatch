@@ -20,7 +20,7 @@ Design choices:
 
 - **Facts come from code, words from the model.** The analyst computes every number. The writer
   only phrases them. Its output must validate against a Pydantic schema (`Text`, `Bulletin`), and
-  every number it writes must exist in the analyst's facts (`guard.unsupported_numbers`). If either
+  every number it writes must exist in the analyst's facts (`bulletin.unsupported_numbers`). If either
   check fails, the bulletin falls back to the template, so a bad model output can never publish a
   wrong figure.
 - **Template by default, LLM by choice.** We ran the writer with a small local model (Qwen2.5-1.5B,
@@ -43,7 +43,7 @@ Run it: `python -m parali bulletin 2025-11-07`, or `GET /api/bulletin?date=2025-
 ## MCP server
 
 The [Model Context Protocol](https://modelcontextprotocol.io) lets AI assistants call external
-tools. `parali/agents/mcp_server.py` exposes Parali Watch as seven tools, so an assistant can answer
+tools. `parali/agents/mcp_server.py` exposes Parali Watch as eight tools, so an assistant can answer
 "which villages around Sangrur are likely to burn this week, and what should the officer do?"
 using live project data instead of guessing.
 
@@ -55,7 +55,8 @@ using live project data instead of guessing.
 | `get_fires(date, days, district)` | Detected fire points |
 | `district_summary(date)` | Expected fire cells and high-risk cells per district |
 | `daily_bulletin(date)` | The agent-written bulletin (EN + HI) |
-| `search_schemes(question)` | Cited answer from the scheme documents |
+| `delhi_smoke(date)` | Delhi PM2.5 (measured and modelled), crop fires' share as a low-high range, source districts, next 3 days |
+| `unreported_burns(date)` | Possible unreported burns from Sentinel-2 in the study areas (places to check, not confirmed fires) |
 
 Run over stdio: `python -m parali mcp`. Client configuration (for example a desktop AI assistant or an
 IDE assistant):

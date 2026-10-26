@@ -193,6 +193,7 @@ def refresh(today: date | None = None) -> dict:
         "build_seconds": round(time.time() - t0, 1),
     }
     meta["smoke"] = _smoke(fires_now, last_data, grid, year)
+    meta["unreported"] = _unreported(fires_now, year, today)
     (config.LIVE_DIR / "meta.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
     log.info("live %s rebuilt in %.0f s (%d days)", year, meta["build_seconds"], panel["date"].nunique())
     return meta
@@ -209,6 +210,23 @@ def _smoke(fires_now: pd.DataFrame, last_data: date, grid: pd.DataFrame, year: i
         return True
     except Exception as exc:
         log.warning("live smoke update failed: %s", exc)
+        return False
+
+
+def _unreported(fires_now: pd.DataFrame, year: int, today: date) -> bool:
+    """Possible unreported burns in the study areas from the newest Sentinel-2 images. Optional:
+    needs rasterio and pystac-client; a failure never stops the fire forecast."""
+    try:
+        from parali.detect import hidden
+
+        start = max(config.season_bounds(year)[0], today - timedelta(days=30)).isoformat()
+        for area in hidden.AREAS:
+            hidden.fetch(config.SENTINEL_DIR, area, year, start, today.isoformat())
+        table = hidden.apply(config.SENTINEL_DIR, year, fires_now)
+        hidden.export(table, config.LIVE_DIR, year)
+        return True
+    except Exception as exc:
+        log.warning("live unreported-burns update failed: %s", exc)
         return False
 
 

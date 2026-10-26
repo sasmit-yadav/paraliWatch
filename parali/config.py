@@ -63,6 +63,7 @@ FIRMS_AREA_DATED_URL = (
 OPEN_METEO_FORECAST_URL = "https://api.open-meteo.com/v1/forecast"  # recent days + forecast, no key
 LIVE_DIR = DATA_DIR / "live"  # live-season files, rebuilt by `python -m parali live` (not committed)
 LIVE_REFRESH_HOURS = float(os.environ.get("PARALI_LIVE_REFRESH_HOURS", "3"))
+SENTINEL_DIR = RAW_DIR / "sentinel2"  # 40 m study-area composites for possible unreported burns
 BOUNDARY_URLS = {
     "adm1": "https://github.com/wmgeolab/geoBoundaries/raw/9469f09/releaseData/gbOpen/IND/ADM1/"
     "geoBoundaries-IND-ADM1_simplified.geojson",

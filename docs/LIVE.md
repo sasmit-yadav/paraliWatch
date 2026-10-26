@@ -130,6 +130,15 @@ In the browser:
 
 ---
 
+## 4b. Also rebuilt with each refresh
+
+- **Delhi smoke** ([Smoke](SMOKE.md)): Delhi's PM2.5 for the season so far and the next 3 days,
+  with the fires' share, from the forecast-API weather and the live fires.
+- **Possible unreported burns** ([Unreported burns](HIDDEN_FIRES.md)): new clear Sentinel-2 dates
+  for the three study areas (last 30 days) and the latest 3 windows scored.
+
+Both are optional: if a source is down, the fire forecast still updates.
+
 ## 5. Limits
 
 - **Satellite timing.** VIIRS passes over Punjab around 1:30 pm and 1:30 am. Fires lit and put out

@@ -2,9 +2,10 @@
 
 **Parali Watch forecasts where crop-residue (paddy straw) fires are likely in Punjab and Haryana
 over the next 3 days, explains why, and shows it on a map**, so officials can send teams and
-machines before the burning, not after. It also writes a daily bulletin for district officers in
-English and Hindi, answers questions about the rules and schemes from official documents with page
-citations, and exposes all of this as tools for AI assistants through an MCP server.
+machines before the burning, not after. It also estimates **how much of Delhi's PM2.5 the fires
+add** and what the next 3 days look like, flags **fields that look freshly burned on Sentinel-2
+where the fire satellite saw nothing**, writes a daily bulletin for district officers in English
+and Hindi, and exposes all of this as tools for AI assistants through an MCP server.
 
 ![Dashboard: fire risk by hexagon, with the reasons for a selected cell](docs/images/dashboard.png)
 
@@ -32,6 +33,16 @@ the 2025 table; see [Live mode](docs/LIVE.md). Full results: [`eval/RESULTS.md`]
 How the model was chosen (7 model families, bootstrap tests, ablation):
 [`docs/MODEL_SELECTION.md`](docs/MODEL_SELECTION.md).
 
+**Smoke reaching Delhi (2025 test):** weather plus upwind fires predicts Delhi's daily PM2.5 with
+an average error of 32.6 µg/m³ (weather alone 33.2, season average 34.7; smoky weeks 46.7 vs
+49.5). Crop fires added an estimated **7-13%** of Delhi's PM2.5 over the season and **10-21%** in
+the smoky weeks. See [Smoke](docs/SMOKE.md).
+
+**Possible unreported burns:** in three study areas, a model trained only on VIIRS-confirmed burns
+ranks Sentinel-2 blocks with AUC 0.79-0.86 in areas it never saw, and flags 4.8 burn-like blocks
+with no fire detected nearby for every detected one. Shown as places to check, because ploughed
+fields can look similar. See [Unreported burns](docs/HIDDEN_FIRES.md).
+
 ## What's inside
 
 New to the project? Start with the [learning guide](docs/LEARNING_GUIDE.md): every AI concept
@@ -41,16 +52,13 @@ used here, in plain words, with the file that implements it and the result it pr
 | --- | --- | --- |
 | Forecast | LightGBM risk per ~36 km2 cell for the next 3 days, calibrated, with SHAP reasons | [Model selection](docs/MODEL_SELECTION.md) |
 | Live mode | Today's risk map for the current season from NASA's near-real-time fire data, rebuilt every 3 hours and scored as the season goes; 2025 kept as the replay | [Live mode](docs/LIVE.md) |
-| Dashboard | Dark control-room map: season timeline with play, cell explanations, top-risk list, bulletin and assistant tabs | [Architecture, dashboard design](docs/ARCHITECTURE.md) |
+| Smoke reaching Delhi | Delhi PM2.5 from weather + wind-weighted upwind fires (LightGBM + non-negative fire term, backfitting); fires' share by counterfactual, as a low-high range; next 3 days; source districts | [Smoke](docs/SMOKE.md) |
+| Possible unreported burns | Sentinel-2 change features per 400 m block; positive-unlabeled learning with VIIRS as free labels; leave-one-area-out evaluation and a visual audit | [Unreported burns](docs/HIDDEN_FIRES.md) |
+| Dashboard | Dark control-room map: season timeline with play, cell explanations, top-risk list, Delhi air and bulletin tabs, unreported-burn layer | [Architecture, dashboard design](docs/ARCHITECTURE.md) |
 | Bulletin agents | LangGraph monitor -> analyst -> writer; EN + HI; official approves | [Agents and MCP](docs/AGENTS_AND_MCP.md) |
-| Assistant (RAG) | Hybrid search + multilingual reranker over CAQM, PIB, Haryana and ICAR documents; cited answers; refuses when unsure | [RAG](docs/RAG.md) |
-| MCP server | 7 tools: risk, explanations, fires, district summary, bulletin, scheme search | [Agents and MCP](docs/AGENTS_AND_MCP.md) |
-| Foundation-model check | Chronos-Bolt zero-shot vs the tuned model | [Model selection, section 10](docs/MODEL_SELECTION.md) |
-| Burn-scar segmentation | Prithvi-EO-2.0 (NASA/IBM) fine-tuned vs U-Net on HLS Burn Scars: 0.758 vs 0.700 IoU; Punjab transfer tested honestly | [Burn scars](docs/BURN_SCARS.md) |
-| Voice input | Speak a question (Hindi or English), Whisper small transcribes it (WER 0.57 on FLEURS Hindi), the answer is read aloud | [Voice](docs/VOICE.md) |
-| Fine-tuned small LLM | LoRA on Qwen2.5-0.5B with synthetic, guardrail-verified data (cited answers 0/37 -> 19/37), then DPO (37/37, no wrong refusals, but it stopped refusing when it should); kept as experiments | [Fine-tuning](docs/FINE_TUNING.md) |
-| LLM-as-judge | Phi-3.5-mini grades faithfulness and relevance; meta-evaluated against trusted labels (useful for faithfulness, too lenient on relevance) | [RAG, section 5](docs/RAG.md) |
-| Operations | MLflow tracking + model registry (champion/challenger), drift monitoring, request tracing, user feedback loop | [Operations](docs/OPS.md) |
+| MCP server | 8 tools: dates, risk, explanations, fires, district summary, bulletin, Delhi smoke, unreported burns | [Agents and MCP](docs/AGENTS_AND_MCP.md) |
+| Foundation models | Chronos-Bolt zero-shot vs the tuned forecast; Prithvi-EO-2.0 (NASA/IBM) fine-tuned for burn scars (0.758 vs 0.700 IoU for a U-Net), Punjab transfer tested honestly | [Model selection, section 10](docs/MODEL_SELECTION.md), [Burn scars](docs/BURN_SCARS.md) |
+| Operations | MLflow tracking + model registry (champion/challenger), drift monitoring, live scoring | [Operations](docs/OPS.md) |
 | Deployment | Verified Docker image; one-command Hugging Face Space deploy | [Operations, sections 5-6](docs/OPS.md) |
 
 ## Quick start
@@ -65,9 +73,7 @@ uv sync
 uv run python -m parali serve
 ```
 
-Open http://127.0.0.1:8000 (API docs at http://127.0.0.1:8000/docs). On the very first start the
-app downloads its two search models (~1 GB, once) and indexes the documents in the background;
-after that it is ready a few seconds after starting, and answers take a few seconds.
+Open http://127.0.0.1:8000 (API docs at http://127.0.0.1:8000/docs).
 
 Optional: **live mode** (the current season, from today's satellite data). Get a free key at
 https://firms.modaps.eosdis.nasa.gov/api/map_key/, then:
@@ -78,38 +84,29 @@ uv run python -m parali data    # once: the archive of earlier seasons the featu
 uv run python -m parali serve   # builds the live season in the background (~2 min)
 ```
 
-A **Live / replay** switch then appears in the header. Details: [Live mode](docs/LIVE.md).
-
-Optional: connect any OpenAI-compatible LLM for written answers (otherwise the assistant quotes
-the documents):
-
-```bash
-# Ollama example
-export PARALI_LLM_BASE_URL=http://localhost:11434/v1 PARALI_LLM_MODEL=qwen2.5:7b
-# or a hosted API: PARALI_LLM_BASE_URL=<provider's /v1 URL> PARALI_LLM_API_KEY=<key> PARALI_LLM_MODEL=<model>
-```
+A **Live / replay** switch then appears in the header, and each rebuild also refreshes Delhi's
+smoke outlook and the unreported-burn check from the newest Sentinel-2 images. Details:
+[Live mode](docs/LIVE.md).
 
 Other commands:
 
 ```bash
-uv run python -m parali ask "Up to what percentage can power plants co-fire paddy straw pellets?"
 uv run python -m parali bulletin 2025-11-07
-uv run python -m parali mcp           # MCP server over stdio
-uv run python -m parali add-url <link to an official page>   # then: uv run python -m parali index
+uv run python -m parali mcp                            # MCP server over stdio
+uv run python -m parali smoke                          # train + evaluate the Delhi smoke model
+uv run python -m parali unreported fetch --year 2025   # Sentinel-2 images of the study areas (~25 min)
+uv run python -m parali unreported train               # train + evaluate the unreported-burn model
 ```
 
 Or with Docker: `docker compose up --build`.
 
-### Phase 3 extras (optional)
+### Phase 3 extra (optional)
 
 ```bash
-uv sync --group voice            # mic button in the dashboard (Whisper speech-to-text)
 uv sync --group vision           # burn-scar models: python -m parali.detect.train / compare / punjab
-uv sync --group tune             # LoRA fine-tuning: python -m parali.tune.data / lora / serve
 ```
 
-See [Burn scars](docs/BURN_SCARS.md), [Voice](docs/VOICE.md) and [Fine-tuning](docs/FINE_TUNING.md)
-for data downloads and exact commands.
+See [Burn scars](docs/BURN_SCARS.md) for data downloads and exact commands.
 
 ### Operations (Phase 4)
 
@@ -118,7 +115,6 @@ uv run python -m parali drift 2024 2025       # drift report -> eval/drift/REPOR
 uv sync --group ops && uv run python -m parali track   # load all experiments into MLflow
 uv run mlflow ui --backend-store-uri sqlite:///data/ops/mlflow.db
 PARALI_TRACKING=1 uv run python -m parali train        # log + register a new model (champion only if better)
-curl http://127.0.0.1:8000/api/ops/summary            # latency per step and user feedback
 bash deploy/huggingface/deploy.sh <hf-user>/<space>   # public demo (see docs/OPS.md)
 ```
 
@@ -127,7 +123,7 @@ bash deploy/huggingface/deploy.sh <hf-user>/<space>   # public demo (see docs/OP
 ```bash
 uv run python -m parali data    # downloads ~330 MB of FIRMS archives, boundaries, weather (~5 min)
 uv run python -m parali train   # trains, evaluates, writes eval/ and data/demo/ (~2 min)
-uv run pytest                   # 51 tests (model tests skip unless the optional groups are installed)
+uv run pytest                   # 40 tests (model tests skip unless the optional groups are installed)
 ```
 
 ## How it works
@@ -143,6 +139,11 @@ uv run pytest                   # 51 tests (model tests skip unless the optional
 6. **Dashboard:** FastAPI + MapLibre. Scrub or play the season on a timeline of daily fires, see
    risk on the map, click a cell for its reasons, its 14-day history and what actually happened
    next.
+7. **Smoke:** Delhi's measured PM2.5 (US Embassy monitor, OpenAQ archive) modelled from the
+   weather and the fires upwind in the 3 days before; the fires' share is what disappears when the
+   fires are set to zero.
+8. **Unreported burns:** Sentinel-2 images of three study areas every 2-5 days; blocks that
+   changed like VIIRS-confirmed burns, with no VIIRS fire nearby.
 
 Architecture: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 
@@ -154,25 +155,27 @@ Architecture: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 - Weather adds little because training used observed weather; live mode uses forecast weather
   for the coming days, a small mismatch.
 - Live mode does not learn from the current season; it is scored on it.
-- The burn-scar model is accurate on NASA's US data but does not transfer to post-harvest Punjab
-  without local labels; it is documented, not shown on the map.
-- Small local LLMs (0.5B-1.5B) can be taught the citation format but not good content; without a
-  larger model the assistant quotes the documents.
+- Delhi smoke: weather explains most of the day-to-day change; the fires' share is a range, not a
+  measurement, and peaks are under-predicted. One monitor, not a city average.
+- Unreported burns: no ground truth. Ploughed fields can look like burned ones at 40 m, so the
+  candidates are places to check, not a count of missed fires. Three study areas only.
+- The Prithvi burn-scar model is accurate on NASA's US data but does not transfer to post-harvest
+  Punjab without local labels; it is documented, not shown on the map.
 
 ## Roadmap
 
-Done: phase 1 (data, forecast, model comparison, dashboard), phase 2 (document assistant,
-bulletin agents, MCP server, foundation-model comparison), phase 3 (burn-scar segmentation,
-voice, LoRA fine-tuning) and phase 4 (tracking, registry, drift, tracing, feedback, LLM-as-judge,
-DPO, deployment). Open follow-ups are in [`docs/ROADMAP.md`](docs/ROADMAP.md); decisions and
+Done: phase 1 (data, forecast, model comparison, dashboard), phase 2 (bulletin agents, MCP
+server, foundation-model comparison), phase 3 (burn-scar segmentation), phase 4 (tracking,
+registry, drift, deployment), live mode, Delhi smoke and unreported burns. A scheme Q&A assistant
+(retrieval, voice input, fine-tuned small LLMs) was built and later removed because officers in
+this workflow rarely need it; it stays in the git history. Open follow-ups are in [`docs/ROADMAP.md`](docs/ROADMAP.md); decisions and
 findings in the [development log](docs/DEVLOG.md).
 
 ## Data credits
 
 NASA FIRMS (VIIRS S-NPP) · Open-Meteo / Copernicus ERA5 · geoBoundaries · OpenStreetMap
-contributors (basemap) · Commission for Air Quality Management · Press Information Bureau ·
-Agriculture Department Haryana · ICAR-IARI CREAMS · NASA/IBM Prithvi-EO-2.0 and HLS Burn Scars ·
-Copernicus Sentinel-2 · Google FLEURS · Qwen2.5 and Phi-3.5 model weights.
+contributors (basemap) · OpenAQ and the US Embassy New Delhi air-quality monitor · NASA/IBM
+Prithvi-EO-2.0 and HLS Burn Scars · Copernicus Sentinel-2 (Element 84 Earth Search on AWS).
 
 ## Licence
 

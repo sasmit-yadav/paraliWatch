@@ -1,0 +1,57 @@
+{
+  "kaithal": {
+    "blocks": 185387,
+    "detected_blocks": 99,
+    "auc": 0.793,
+    "auc_dark_share_only": 0.656,
+    "average_precision": 0.0018,
+    "base_rate": 0.0005
+  },
+  "sangrur": {
+    "blocks": 184829,
+    "detected_blocks": 319,
+    "auc": 0.859,
+    "auc_dark_share_only": 0.851,
+    "average_precision": 0.0071,
+    "base_rate": 0.0017
+  },
+  "tarntaran": {
+    "blocks": 196972,
+    "detected_blocks": 512,
+    "auc": 0.83,
+    "auc_dark_share_only": 0.82,
+    "average_precision": 0.0108,
+    "base_rate": 0.0026
+  },
+  "all": {
+    "detected_blocks": 930,
+    "thresholds": {
+      "0.5": {
+        "threshold": 0.0023107891810880453,
+        "flagged_share_of_detected": 0.5,
+        "flagged_share_of_undetected": 0.1528,
+        "lift": 3.3
+      },
+      "0.75": {
+        "threshold": 0.005029383858065685,
+        "flagged_share_of_detected": 0.251,
+        "flagged_share_of_undetected": 0.0657,
+        "lift": 3.8
+      },
+      "0.9": {
+        "threshold": 0.010648549842089114,
+        "flagged_share_of_detected": 0.1,
+        "flagged_share_of_undetected": 0.0192,
+        "lift": 5.2
+      },
+      "0.95": {
+        "threshold": 0.015973102177895132,
+        "flagged_share_of_detected": 0.051,
+        "flagged_share_of_undetected": 0.0093,
+        "lift": 5.4
+      }
+    },
+    "threshold": 0.015973102177895132
+  },
+  "candidates_per_detected_block": 4.83
+}

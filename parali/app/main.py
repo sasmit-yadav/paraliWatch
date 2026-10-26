@@ -84,6 +84,7 @@ CACHEABLE = (
     "/api/cell/",
     "/api/district-summary",
     "/api/smoke",
+    "/api/unreported",
 )
 
 
@@ -220,6 +221,18 @@ def districts() -> dict:
 def district_summary(date: str | None = None, season: int | None = None) -> list[dict]:
     st = _season(season)
     return st.district_summary(_parse_day(date, st))
+
+
+@app.get("/api/unreported")
+def unreported(date: str | None = None, season: int | None = None) -> dict:
+    """Possible unreported burns near a date: places in the study areas that look freshly burned on
+    Sentinel-2 but had no VIIRS fire nearby. Candidates to check, not confirmed fires."""
+    st = _season(season)
+    from parali.detect.hidden import AREAS, BOX
+
+    out = st.unreported_geojson(_parse_day(date, st))
+    out["areas"] = [{"name": k, "bbox": [x, y, x + BOX, y + BOX]} for k, (x, y) in AREAS.items()]
+    return out
 
 
 @app.get("/api/smoke")

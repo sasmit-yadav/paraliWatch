@@ -34,6 +34,7 @@ function dayData(d) {
       getJSON(`/api/risk?${qs(d)}&min_prob=0.05`),
       getJSON(`/api/fires?${qs(d)}`),
       getJSON(`/api/top?${qs(d)}&n=10`),
+      getJSON(`/api/unreported?${qs(d)}`).catch(() => null),
     ]);
     p.catch(() => dayCache.delete(key));
     dayCache.set(key, p);
@@ -87,11 +88,12 @@ async function loadDay() {
   });
   $("date-range").value = state.index;
   renderTimeline();
-  const [risk, fires, top] = await dayData(d);
+  const [risk, fires, top, unreported] = await dayData(d);
   if (state.dates[state.index] !== d) return; // the user already moved on
   for (const k of [1, 2]) if (state.dates[state.index + k]) dayData(state.dates[state.index + k]);
   map.getSource("risk").setData(risk);
   map.getSource("fires").setData(fires);
+  renderUnreported(unreported);
   renderTop(top);
   if (state.selected) selectCell(state.selected, false);
   loadBulletin(d);
@@ -204,6 +206,8 @@ map.on("load", async () => {
   map.addSource("risk", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
   map.addSource("fires", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
   map.addSource("districts", { type: "geojson", data: "/api/districts" });
+  map.addSource("unreported", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+  map.addSource("study-areas", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
 
   map.addLayer({ id: "risk-fill", type: "fill", source: "risk", paint: { "fill-color": fillColor(), "fill-opacity": 0.82, "fill-outline-color": "rgba(0,0,0,0.45)" } });
   map.addLayer({ id: "districts-line", type: "line", source: "districts", paint: { "line-color": "#8a8a8a", "line-width": 0.6, "line-opacity": 0.55 } });
@@ -212,6 +216,13 @@ map.on("load", async () => {
   map.addLayer({
     id: "fires", type: "circle", source: "fires",
     paint: { "circle-radius": 2.8, "circle-color": "#ffffff", "circle-stroke-color": "#ff5a36", "circle-stroke-width": 1.2 },
+  });
+
+  // possible unreported burns: hollow amber rings (not fires: places to check), and the areas covered
+  map.addLayer({ id: "study-areas", type: "line", source: "study-areas", paint: { "line-color": "#fab219", "line-width": 1, "line-dasharray": [3, 3], "line-opacity": 0.7 } });
+  map.addLayer({
+    id: "unreported", type: "circle", source: "unreported",
+    paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 6, 2.2, 10, 6], "circle-color": "rgba(0,0,0,0)", "circle-stroke-color": "#fab219", "circle-stroke-width": 1.4 },
   });
 
   map.on("click", "risk-fill", (e) => selectCell(e.features[0].properties.cell, true));
@@ -420,6 +431,38 @@ function showTab(name) {
 for (const t of TABS) $(`tab-${t}`).addEventListener("click", () => showTab(t));
 
 $("show-fires").addEventListener("change", (e) => map.setLayoutProperty("fires", "visibility", e.target.checked ? "visible" : "none"));
+$("show-unreported").addEventListener("change", (e) => {
+  for (const id of ["unreported", "study-areas"]) map.setLayoutProperty(id, "visibility", e.target.checked ? "visible" : "none");
+});
+
+// Possible unreported burns (parali/detect/hidden.py): Sentinel-2 blocks that look freshly burned
+// with no VIIRS fire within ~1 km. Shown as places to check, never as confirmed fires.
+function renderUnreported(u) {
+  const card = $("unreported-card");
+  if (!u || !u.areas) { card.hidden = true; $("unreported-toggle").hidden = true; return; }
+  $("unreported-toggle").hidden = false;
+  map.getSource("unreported").setData(u);
+  map.getSource("study-areas").setData({
+    type: "FeatureCollection",
+    features: u.areas.map((a) => {
+      const [x0, y0, x1, y1] = a.bbox;
+      return { type: "Feature", properties: { name: a.name }, geometry: { type: "Polygon", coordinates: [[[x0, y0], [x1, y0], [x1, y1], [x0, y1], [x0, y0]]] } };
+    }),
+  });
+  card.hidden = false;
+  if (!u.window) {
+    $("unreported-text").textContent = "No pair of clear Sentinel-2 images ended in the 10 days before this date.";
+    return;
+  }
+  const names = { tarntaran: "Tarn Taran-Amritsar", sangrur: "Sangrur-Patiala", kaithal: "Kaithal-Kurukshetra" };
+  const w = u.window;
+  $("unreported-text").innerHTML =
+    `Between <b>${shortDate(w.from)}</b> and <b>${shortDate(w.to)}</b>, <b>${w.count.toLocaleString("en-IN")}</b> blocks of about 16 ha ` +
+    `changed like a burned field on Sentinel-2 photos but had no fire detected within ~1 km ` +
+    `(${Object.entries(w.by_area).map(([k, n]) => `${names[k] || k} ${n.toLocaleString("en-IN")}`).join(", ")}). ` +
+    `In the same images VIIRS detected fires in ${w.detected.toLocaleString("en-IN")} blocks.` +
+    (w.count ? ` The map rings the ${w.shown_per_area} most burn-like per area: check those first.` : "");
+}
 $("close-detail").addEventListener("click", () => {
   state.selected = null;
   $("detail").hidden = true;
@@ -444,7 +487,8 @@ $("approve-form").addEventListener("submit", async (e) => {
 const AQI = [[30, "Good"], [60, "Satisfactory"], [90, "Moderate"], [120, "Poor"], [250, "Very poor"], [Infinity, "Severe"]];
 const aqi = (pm) => AQI.find(([max]) => pm <= max)[1];
 const shortDate = (iso) => new Date(iso + "T00:00:00").toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" });
-const range = (lo, hi) => `${Math.round(100 * lo)}-${Math.round(100 * hi)}%`;
+// the two variants can cross on days with almost no fires, so always print low-high
+const range = (a, b) => { const [lo, hi] = [Math.min(a, b), Math.max(a, b)].map((x) => Math.round(100 * x)); return lo === hi ? `${lo}%` : `${lo}-${hi}%`; };
 
 async function loadAir(d) {
   let a;
@@ -460,10 +504,9 @@ async function loadAir(d) {
   $("air-pm").textContent = Math.round(pm);
   $("air-pm-label").textContent = measured ? "PM2.5 in Delhi, µg/m³ (measured)" : "PM2.5 in Delhi, µg/m³ (model; not measured yet)";
   $("air-share").textContent = range(day.share_low, day.share_high);
-  const ug = (s) => Math.round(day.predicted * s);
-  $("air-cat").innerHTML = `<b>${aqi(pm)}</b> air (India's index). Crop fires added about <b>${ug(day.share_low)}-${ug(day.share_high)} µg/m³</b>; the rest is local pollution held in by the weather.`;
-  const live = state.mode === "live";
-  $("air-next-title").textContent = live ? "Next 3 days (forecast)" : "The 3 days after (model vs measured)";
+  const [ugLo, ugHi] = [day.share_low, day.share_high].map((x) => Math.round(day.predicted * x)).sort((x, y) => x - y);
+  $("air-cat").innerHTML = `<b>${aqi(pm)}</b> air (India's index). Crop fires added about <b>${ugLo === ugHi ? ugLo : `${ugLo}-${ugHi}`} µg/m³</b>; the rest is local pollution held in by the weather.`;
+  $("air-next-title").textContent = a.next.some((n) => n.forecast) ? "Next 3 days (forecast)" : "The 3 days after (model vs measured)";
   $("air-next").innerHTML = a.next.map((n) => `
     <li><span>${shortDate(n.date)}</span><span class="val">${Math.round(n.predicted)}</span>
       <span class="sub">${aqi(n.predicted)} · fires ${range(n.share_low, n.share_high)}${n.measured !== null ? ` · measured ${Math.round(n.measured)}` : ""}</span></li>`).join("")

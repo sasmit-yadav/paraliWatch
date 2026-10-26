@@ -158,6 +158,7 @@ button, input, textarea { font: inherit; color: inherit; }
 .legend li { display: flex; align-items: center; gap: 10px; }
 .swatch { width: 22px; height: 12px; border-radius: 1px; }
 .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 1.5px #000, 0 0 0 2.5px #ff5a36; vertical-align: middle; }
+.ring { display: inline-block; width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid #fab219; vertical-align: middle; flex: none; }
 .toggle { font-size: 12px; display: flex; gap: 8px; align-items: center; color: var(--muted); cursor: pointer; }
 .toggle input { accent-color: var(--accent); margin: 0; }
 .maplibregl-ctrl-group { background: var(--surface-2) !important; border: 1px solid var(--line-strong); border-radius: var(--radius) !important; box-shadow: none !important; }

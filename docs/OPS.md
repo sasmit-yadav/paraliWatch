@@ -1,4 +1,4 @@
-# Running it for real: tracking, drift, tracing, feedback, deployment (Phase 4)
+# Running it for real: tracking, drift, live data, deployment (Phase 4)
 
 A model that scores well once is not a product. This page covers what keeps Parali Watch
 trustworthy after it ships, and how to deploy it. Each section answers four questions:
@@ -8,8 +8,7 @@ trustworthy after it ships, and how to deploy it. Each section answers four ques
 | --- | --- | --- |
 | Experiment tracking + model registry | `python -m parali track`, `PARALI_TRACKING=1 python -m parali train` | `parali/ops/tracking.py` |
 | Drift monitoring | `python -m parali drift [season ...]` | `parali/ops/drift.py` |
-| Tracing | every `POST /api/ask`; `GET /api/ops/summary`, `GET /api/ops/trace/{id}` | `parali/ops/trace.py` |
-| Feedback loop | thumbs in the dashboard, `POST /api/feedback`, `python -m parali.ops.feedback export` | `parali/ops/feedback.py` |
+| Live refresh + online scoring | background thread in the app; `python -m parali live` | `parali/live.py` |
 | Container | `docker compose up` | `Dockerfile` |
 | Public demo | `bash deploy/huggingface/deploy.sh <user>/<space>` | `deploy/huggingface/` |
 
@@ -26,7 +25,8 @@ registry* keeps numbered versions of a model and labels (aliases) such as `champ
 which version is live.
 
 **Why here.** The project already has 30+ experiments spread over JSON files: seven forecast
-model families, bootstrap tests, four burn-scar models, three speech models, LLM variants. Without
+model families, bootstrap tests, four burn-scar models, the smoke model, the unreported-burn
+model. Without
 a tracker the only record of "why is this the production model?" is a document. With one, every
 number can be traced to the run that produced it, and retraining can't silently replace a better
 model with a worse one.
@@ -37,7 +37,8 @@ model with a worse one.
   Browse it with `mlflow ui --backend-store-uri sqlite:///data/ops/mlflow.db`.
 - `python -m parali track` (backfill) loads everything already in `eval/` into five experiments:
   `forecast-model-comparison` (16 runs), `forecast-production`, `burn-scars` (4 runs with loss
-  curves), `speech-to-text` (3), `answer-llm` (5). It refuses to run twice unless `--force`.
+  curves), `delhi-smoke` (2 seasons), `unreported-burns` (3 held-out areas). It refuses to run
+  twice unless `--force`.
 - `PARALI_TRACKING=1 python -m parali train` logs a new training run with its data hash,
   registers the LightGBM model (MLflow's LightGBM format, so `mlflow.lightgbm.load_model` and
   serving tools work) and stores the calibrator and metadata alongside.
@@ -107,61 +108,13 @@ gets ignored.
 
 ---
 
-## 3. Tracing: what happened inside one answer
+## 3. Tracing and the feedback loop (removed with the assistant)
 
-**What.** A *trace* is the record of one request. Its *spans* are the steps, nested like a call
-tree, each with a duration and attributes. Here the steps are: input guard, retrieval (hybrid
-search, rerank, optional query rewrite), knowledge-graph facts, LLM, output guard, and quoting
-the sources.
-
-**Why.** When a user says "the answer was wrong" or "it was slow", logs alone can't tell you
-which step failed. With the trace id returned in every answer, `/api/ops/trace/{id}` shows which
-passages were retrieved (top three by page), their scores, whether the LLM ran, and what the
-guardrails decided.
-
-**How.**
-
-- About 150 lines with no extra service (`parali/ops/trace.py`). Python's `contextvars`
-  track the current span, so nested `with trace.span(...)` blocks build the tree automatically,
-  and requests handled at the same time in different threads never mix their spans.
-- Field names follow OpenTelemetry (`trace_id`, `span_id`, `parent_id`, `attributes`), so the
-  records could be shipped to Jaeger, Grafana Tempo or Langfuse later without changing the code
-  that creates them.
-- Finished traces are appended to `data/ops/traces.jsonl`. Writing never breaks an answer: file
-  errors are swallowed. Set `PARALI_TRACE=0` to turn it off.
-- `/api/ops/summary` reports p50/p95 latency per step and how often each answer mode was used.
-
-**What we found** (2-core CPU): the reranker dominates warm latency, about 5 s per question for
-10 candidate passages, against under 0.1 s for hybrid search. The first question after start-up
-also paid for index building and model loading; warm-up (on by default, `PARALI_WARMUP=0` turns it off) now does that at start-up (section 7).
-
----
-
-## 4. The feedback loop
-
-**What.** Users rate answers with a thumbs up or down. Down-voted answers become candidates for
-the evaluation set, so every real failure turns into a test that future versions must pass.
-
-**How.**
-
-1. Every answer from `/api/ask` is stored with its trace id: question, answer, mode, cited pages
-   (SQLite, `data/ops/feedback.db`).
-2. The dashboard shows "Was this useful?" under each answer, which calls `POST /api/feedback`
-   with `{"trace_id", "rating": 1 | -1, "comment"}`. An unknown trace id gets a 404.
-3. `python -m parali.ops.feedback export` writes new down-voted answers to
-   `eval/rag/feedback_candidates.jsonl` in the evaluation format, with a TODO for a person to fill
-   in the gold page and key facts. There are no duplicates across exports.
-4. Reviewed lines move into `eval/rag/questions.jsonl`. Retrieval and answer evaluations then
-   cover them.
-
-**It already paid off.** While testing the loop, the first down-voted answer began with a broken
-quote: "...for a period of one-year w.e.f. [1]". The sentence splitter had cut at the full stop
-in "w.e.f." (with effect from), an abbreviation all over Indian government notices. Fixing it
-(common abbreviations such as w.e.f., No., Rs., Sh., i.e. no longer end a sentence; unit-tested)
-raised key-fact recall in quote mode without the knowledge graph from 64% to **68%**.
-
-Privacy: the store holds user questions, so it stays local and is git-ignored. A deployment
-should state that ratings and questions are kept to improve answers.
+Earlier versions traced every answer of the document assistant (OpenTelemetry-style spans per
+step) and turned thumbs-down ratings into new evaluation cases; that loop found and fixed a
+sentence-splitting bug. Both were tied to the assistant and were removed with it; they remain in
+the git history. The ideas carry over: the live season's online scoring (section 8) is this
+project's feedback loop now, with real outcomes instead of ratings.
 
 ---
 
@@ -170,27 +123,23 @@ should state that ratings and questions are kept to improve answers.
 `docker compose up` builds and runs the app on port 8000.
 
 **Verified in Phase 4.** The image builds (1.4 GB, CPU-only). In the running container
-`/api/health`, the forecast endpoints and the dashboard answer. `/api/ask` returns cited answers
-after downloading the search models on first use.
+`/api/health`, the forecast endpoints and the dashboard answer.
 
 Changes made while verifying:
 
 - The base image is a build argument (`--build-arg BASE_IMAGE=...`), useful when Docker Hub
   rate-limits.
-- Experiment-only weights (LoRA adapters, burn-scar model) stay out of the build context.
+- Experiment-only weights (the burn-scar model) stay out of the build context.
 - The container must work as a non-root user, as on Hugging Face Spaces. Running it with
-  `-u 1000` exposed a real bug: model downloads failed with "Permission denied" because the
-  libraries write caches under `HOME`, which was `/`. The image now sets `HOME`, `HF_HOME` and
-  `PARALI_MODEL_CACHE` inside a writable `/app/data`. Re-tested as user 1000 with
-  `PARALI_WARMUP=1`: no errors, and the first question answered in 9 s with the models already
-  loaded.
+  `-u 1000` once exposed a real bug: downloads failed with "Permission denied" because libraries
+  write caches under `HOME`, which was `/`. The image sets `HOME` inside a writable `/app/data`
+  and creates `data/live`, `data/raw` and `data/bulletins` writable for any user.
 
 ---
 
 ## 6. Public demo on Hugging Face Spaces
 
-A free CPU Space (2 vCPU, 16 GB) runs the full app, including the document assistant without an
-LLM (quote mode).
+A free CPU Space (2 vCPU, 16 GB) runs the full app.
 
 1. Create a Space at https://huggingface.co/new-space with SDK **Docker** and hardware
    **CPU basic**.
@@ -199,8 +148,7 @@ LLM (quote mode).
 
 The script copies only git-tracked files and uses `deploy/huggingface/README.md` as the Space
 card, which tells Hugging Face to use port 8000. It leaves out the 25 MB burn-scar weights, which
-the app doesn't use (Spaces need Git LFS above 10 MB), and adds `PARALI_WARMUP=1` so the search
-models load while the Space starts. It was tested against a local git remote. The real push needs
+the app doesn't use (Spaces need Git LFS above 10 MB). It was tested against a local git remote. The real push needs
 your Hugging Face login.
 
 For live mode on the Space, add the secret `FIRMS_MAP_KEY` (never commit it). Live mode also
@@ -208,31 +156,24 @@ needs the archive of earlier seasons, which the repository does not ship; withou
 reports the reason at `/api/live/status` and keeps serving the 2025 replay. See
 [Live mode](LIVE.md).
 
-To add written answers on the Space, set the Space secrets `PARALI_LLM_BASE_URL`,
-`PARALI_LLM_MODEL` and `PARALI_LLM_API_KEY` to any OpenAI-compatible provider. The guardrails
-still apply.
+To let an LLM write the bulletin on the Space, set the Space secrets `PARALI_LLM_BASE_URL`,
+`PARALI_LLM_MODEL`, `PARALI_LLM_API_KEY` and `PARALI_BULLETIN_LLM=1`. The bulletin's checks
+(numbers must come from the facts, Hindi must be Devanagari, ...) still apply.
 
 ---
 
 ## 7. Speed
 
-Measured on a 2-core cloud machine (a normal laptop is faster). Each change was checked against
-the evaluation so nothing got faster by getting worse.
+Measured on a 2-core cloud machine (a normal laptop is faster).
 
 | What | Before | After | How |
 | --- | --- | --- | --- |
-| First question after the app starts | 56 s (models loaded on demand) | answered at normal speed once warm-up finishes: 9 s after start (75 s on the very first start) | Warm-up on by default: index, both models and every sentence vector load in the background at start-up; sentence vectors are saved to disk |
-| Picking the quotes for an answer | 0.7-1.2 s | 0.07 s | Sentence vectors computed once and reused |
-| Reranking 10 passages | 3.3 s average, up to 8.5 s when one passage is long | 2.9 s average, 2.5 s worst case | Reranker reads at most 320 tokens per pair, so one long passage no longer pads the whole batch. Recall@1 unchanged (0.95); 256 tokens was faster but dropped it to 0.87, so it was rejected |
-| Asking the same question again | full answer time | 4 ms | Cache of the last 256 answers (keyed by question, profile and LLM) |
 | One day's risk map download | 517 KB | 77 KB | GZip compression |
 | Stepping / playing through the season | a request per day | instant | The browser keeps day data and fetches the next two days ahead; responses carry cache headers |
+| Second request for the same day's map | rebuilt each time | from memory | The 2,455-hexagon GeoJSON is built once per day and cached |
 
-Also tried and rejected: a smaller rerank pool (8 or 6 passages instead of 10) is 20-40% faster
-but recall@1 fell from 0.95 to 0.89 / 0.87.
-
-The remaining cost is the reranker itself (a 568M-parameter multilingual model, needed for
-Hindi). On a GPU, or with an LLM-free cached answer, answers are effectively instant.
+(The assistant's speed work, such as a capped reranker and cached sentence vectors, went with
+the assistant.)
 
 ## 8. Live data
 
@@ -247,13 +188,15 @@ Live mode ([details](LIVE.md)) is the operational loop the rest of this document
   if the model ever falls behind the rule for a sustained period, retraining is due.
 - **Cache safety:** live responses carry the build time in their URL, so browsers never show an
   old build as new.
+- **Optional parts fail soft:** the Delhi smoke update and the Sentinel-2 unreported-burn check
+  run inside the same rebuild, each in its own `try`. If OpenAQ, Open-Meteo or the Sentinel-2
+  archive is down, the fire forecast still updates and the dashboard keeps the previous smoke and
+  burn layers.
 
 ## 9. What is not done (and would be next)
 
 - **Alerts.** Drift and latency are reports, not notifications. Next would be a scheduled job
   (cron or GitHub Actions) running `python -m parali drift` weekly during the season and posting
   to a channel when an action other than "none" appears.
-- **A/B testing.** The champion/challenger rule compares models offline. Comparing them on live
-  traffic would need both served at once and the feedback split by version.
-- **Trace storage at scale.** A JSONL file is fine for a demo. Production would export the same
-  spans to an OpenTelemetry collector.
+- **A/B testing.** The champion/challenger rule compares models offline. Comparing them on a live
+  season would need both scored side by side on the same days.

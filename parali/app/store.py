@@ -21,6 +21,7 @@ class Store:
     demo_dir: Path = config.DEMO_DIR
     year: int = config.TEST_YEARS[0]
     live: bool = False  # live season: open on the latest day; recent outcomes are not known yet
+    UNREPORTED_SHOWN = 40  # possible unreported burns drawn per study area (highest scores)
 
     @cached_property
     def grid(self) -> pd.DataFrame:
@@ -79,6 +80,53 @@ class Store:
             "next": [row(d + timedelta(days=k)) for k in (1, 2, 3) if d + timedelta(days=k) in s.index],
             "series": [row(day) for day in s.index],
             "score": {"days": int(len(err)), "mae": round(float(err.mean()), 1) if len(err) else None},
+        }
+
+    @cached_property
+    def unreported(self) -> tuple[pd.DataFrame, pd.DataFrame] | None:
+        """Possible unreported burns (parali.detect.hidden): candidate blocks, and every Sentinel-2
+        window per study area with its counts."""
+        cand_path = self.demo_dir / f"unreported_{self.year}.parquet"
+        win_path = self.demo_dir / f"unreported_windows_{self.year}.parquet"
+        if not (cand_path.exists() and win_path.exists()):
+            return None
+        cand, windows = pd.read_parquet(cand_path), pd.read_parquet(win_path)
+        for df in (cand, windows):
+            df["pre"] = pd.to_datetime(df["pre"]).dt.date
+            df["post"] = pd.to_datetime(df["post"]).dt.date
+        return cand, windows
+
+    def unreported_geojson(self, d: date) -> dict:
+        """Each study area's latest window that ended on or before the date (the images an officer
+        would have had that morning), within the last 10 days; the top candidates of those windows."""
+        empty = {"type": "FeatureCollection", "features": [], "window": None}
+        if self.unreported is None:
+            return empty
+        cand, windows = self.unreported
+        recent = windows[(windows["post"] <= d) & (windows["post"] >= d - timedelta(days=10))]
+        if recent.empty:
+            return empty
+        latest = recent.loc[recent.groupby("area")["post"].idxmax()]
+        w = cand.merge(latest[["area", "pre", "post"]], on=["area", "pre", "post"])
+        top = w.sort_values("score", ascending=False).groupby("area").head(self.UNREPORTED_SHOWN)
+        return {
+            "type": "FeatureCollection",
+            "window": {
+                "from": latest["pre"].min().isoformat(),
+                "to": latest["post"].max().isoformat(),
+                "count": int(latest["candidates"].sum()),
+                "detected": int(latest["detected"].sum()),
+                "by_area": {r.area: int(r.candidates) for r in latest.itertuples(index=False)},
+                "shown_per_area": self.UNREPORTED_SHOWN,
+            },
+            "features": [
+                {
+                    "type": "Feature",
+                    "properties": {"area": r.area, "score": round(float(r.score), 4)},
+                    "geometry": {"type": "Point", "coordinates": [float(r.lon), float(r.lat)]},
+                }
+                for r in top.itertuples(index=False)
+            ],
         }
 
     @cached_property

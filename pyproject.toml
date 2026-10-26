@@ -22,6 +22,10 @@ dependencies = [
     "pydantic>=2.6",
     "langgraph>=0.2",
     "mcp>=2.3",
+    # Satellite images for possible unreported burns (Sentinel-2 on AWS)
+    "rasterio>=1.3",
+    "pystac-client>=0.7",
+    "scipy>=1.11",
 ]
 
 [dependency-groups]

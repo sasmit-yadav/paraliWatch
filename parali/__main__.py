@@ -49,6 +49,19 @@ def cmd_smoke(args) -> None:
     print(json.dumps(model.run()["seasons"], indent=2))
 
 
+def cmd_unreported(args) -> None:
+    import json
+
+    from parali.detect import hidden
+
+    start, end = config.season_bounds(args.year)
+    if args.action == "fetch":  # Sentinel-2 images of the study areas for one season (~8 min each)
+        for area in hidden.AREAS:
+            hidden.fetch(config.SENTINEL_DIR, area, args.year, start.isoformat(), end.isoformat())
+    else:
+        print(json.dumps(hidden.train(config.SENTINEL_DIR, args.year), indent=2))
+
+
 def cmd_drift(args) -> None:
     from parali.ops import drift
 
@@ -102,6 +115,9 @@ def main() -> None:
     sub.add_parser("mcp", help="run the MCP server over stdio")
     sub.add_parser("live", help="rebuild the live season from today's satellite data (needs FIRMS_MAP_KEY)")
     sub.add_parser("smoke", help="train and evaluate the Delhi smoke model, export the replay season")
+    p_unr = sub.add_parser("unreported", help="possible unreported burns: fetch Sentinel-2 images or train")
+    p_unr.add_argument("action", choices=["fetch", "train"])
+    p_unr.add_argument("--year", type=int, default=2025)
     p_drift = sub.add_parser("drift", help="drift report: new seasons vs the training seasons")
     p_drift.add_argument("seasons", nargs="*", type=int)
     p_track = sub.add_parser("track", help="log all recorded experiments to MLflow (needs the 'ops' group)")
@@ -124,6 +140,8 @@ def main() -> None:
         cmd_live(args)
     elif args.command == "smoke":
         cmd_smoke(args)
+    elif args.command == "unreported":
+        cmd_unreported(args)
     elif args.command == "drift":
         cmd_drift(args)
     elif args.command == "track":

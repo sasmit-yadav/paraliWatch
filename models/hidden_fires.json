@@ -1,0 +1,39 @@
+{
+  "features": [
+    "dark_share",
+    "d_vis_mean",
+    "d_vis_p10",
+    "d_vis_p90",
+    "post_vis",
+    "pre_vis",
+    "d_nir_mean",
+    "d_nir_p10",
+    "d_nir_p90",
+    "post_nir",
+    "pre_nir",
+    "d_nbr_mean",
+    "d_nbr_p10",
+    "d_nbr_p90",
+    "post_nbr",
+    "pre_nbr",
+    "d_mirbi_mean",
+    "d_mirbi_p10",
+    "d_mirbi_p90",
+    "post_mirbi",
+    "pre_mirbi",
+    "d_swir2_mean",
+    "d_swir2_p10",
+    "d_swir2_p90",
+    "post_swir2",
+    "pre_swir2",
+    "nb_dark_share_max",
+    "nb_d_mirbi_p90_max",
+    "nb_d_nir_p10_min"
+  ],
+  "threshold": 0.015973102177895132,
+  "trained_on": [
+    "kaithal_2025",
+    "sangrur_2025",
+    "tarntaran_2025"
+  ]
+}

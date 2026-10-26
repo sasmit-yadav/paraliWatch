@@ -40,6 +40,8 @@ def test_mcp_server_exposes_tools():
         "get_fires",
         "district_summary",
         "daily_bulletin",
+        "delhi_smoke",
+        "unreported_burns",
     } <= names
     assert "Sangrur" in str(result)
 

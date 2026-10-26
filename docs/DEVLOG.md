@@ -2,6 +2,40 @@
 
 Decisions and findings, newest first. Each entry says what changed and why.
 
+## 2026-10-26 (later): removed the scheme assistant; added Delhi smoke and unreported burns
+
+**Removed.** The scheme Q&A assistant (retrieval, reranker, GraphRAG, voice input, LoRA and DPO
+experiments, LLM judge, answer tracing and feedback) worked and was evaluated, but answered a
+question the dashboard's users (officers deciding where to send teams) rarely ask, and cost a
+1 GB model download and slow first answers. The bulletin keeps its optional LLM writer and its
+number check. Everything is in the git history.
+
+**Delhi smoke** (`parali/smoke`, [Smoke](SMOKE.md)).
+- Data: measured PM2.5 from the US Embassy monitor via the public OpenAQ archive (no key; 84-92 of
+  92 days per season); hourly wind at 100 m and boundary-layer height from Open-Meteo.
+- First try: one LightGBM with fire counts as features, monotone constraints included. Worse than
+  weather alone on 2024 and 2025, because VIIRS counts fell ~10x and trees can't extrapolate.
+- Final: LightGBM for weather + a non-negative log-linear term for wind-weighted fires, fitted by
+  backfitting. 2025 MAE 32.6 vs 33.2 weather only vs 34.7 season average; smoky weeks 46.7 vs 49.5.
+- The fires' share is a counterfactual (fires set to zero) and shown as a low-high range (7-13%,
+  smoky weeks 10-21%) because day of season and burning are confounded.
+
+**Possible unreported burns** (`parali/detect/hidden.py`, [Unreported burns](HIDDEN_FIRES.md)).
+- Sentinel-2 at 40 m for three 0.5-degree study areas, every clear date of Oct-Nov 2025.
+- Pixel-level matching with VIIRS had failed before (1.1x). At 400 m blocks (VIIRS's accuracy) the
+  share of newly dark pixels alone gives AUC 0.82: the scale of the features must match the
+  labels.
+- Positive-unlabeled LightGBM, leave-one-area-out AUC 0.79-0.86; it helps most where the simple
+  rule is weak (Kaithal 0.66 -> 0.79).
+- Elkan-Noto correction tried for a count of missed fires: c = 0.004, implying VIIRS sees under 1%
+  of burns. Rejected. A visual audit showed some candidates may be ploughed fields, so the product
+  shows "places to check", top 40 per area, never "hidden fires".
+- The disk filled up mid-run (scene composites); intermediate tables are no longer written to
+  disk, only candidates.
+
+**Also:** MCP has `delhi_smoke` and `unreported_burns`; live rebuilds refresh both, each failing
+soft; MLflow backfill logs the two new experiments instead of the removed ones.
+
 ## 2026-10-26: live 2026 season
 
 - The dashboard only replayed 2025, a finished season. Live mode now runs the same saved model on

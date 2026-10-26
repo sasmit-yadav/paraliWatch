@@ -12,6 +12,9 @@ the dashboard needs are committed in `data/demo/`.
 | Recent fires (live mode) | FIRMS area API, `VIIRS_SNPP_NRT` | Free MAP_KEY | Optional; turns on live mode ([Live mode](LIVE.md)) |
 | District and state boundaries | [geoBoundaries](https://www.geoboundaries.org/) gbOpen IND ADM1 / ADM2 (simplified) | CC BY 2.5 IN (ADM1), ODbL 1.0 (ADM2) | Study-area outline, district names |
 | Weather | [Open-Meteo historical API](https://open-meteo.com/en/docs/historical-weather-api) (ERA5) | CC BY 4.0, non-commercial free tier | Daily temperature, humidity, rain, wind |
+| Delhi PM2.5 | US Embassy New Delhi reference monitor (OpenAQ location 8118), [OpenAQ archive on AWS](https://openaq.org/) | OpenAQ open data (CC BY 4.0); original data US Department of State AirNow | Daily mean PM2.5 for the smoke model ([Smoke](SMOKE.md)) |
+| Smoke weather | Open-Meteo archive and forecast APIs, hourly | CC BY 4.0 | Wind at 100 m, boundary-layer height, temperature, humidity, rain at Delhi and two upwind points |
+| Satellite images | Copernicus Sentinel-2 L2A via [Element 84 Earth Search](https://earth-search.aws.element84.com/v1) (AWS open data) | Copernicus free and open licence | 40 m study-area composites for possible unreported burns ([Unreported burns](HIDDEN_FIRES.md)) |
 
 ## Processing
 

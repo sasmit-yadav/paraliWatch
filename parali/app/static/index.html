@@ -70,6 +70,12 @@
           <ol class="top-list" id="top-list"></ol>
         </section>
 
+        <section class="card" id="unreported-card" hidden>
+          <div class="card-head"><h2>Possible unreported burns</h2><span class="hint">Sentinel-2</span></div>
+          <p class="small" id="unreported-text"></p>
+          <p class="muted small">Fields that turned dark between two satellite photos, where the fire satellite saw nothing: fires lit and put out between its passes. Some may be freshly ploughed fields instead, so treat them as places to check. Covered: the three dashed study areas.</p>
+        </section>
+
         <section class="card about">
           <p id="metrics-line"></p>
           <p>Cells are ~36 km² H3 hexagons. Probabilities are calibrated on the 2024 season.
@@ -153,6 +159,7 @@
         <p class="eyebrow">Chance of fire, next 3 days</p>
         <ul class="legend" id="legend"></ul>
         <label class="toggle"><input type="checkbox" id="show-fires" checked> <span class="dot"></span> Fires detected that day (NASA VIIRS)</label>
+        <label class="toggle" id="unreported-toggle" hidden><input type="checkbox" id="show-unreported" checked> <span class="ring"></span> Possible unreported burns (Sentinel-2, dashed areas only)</label>
       </div>
     </section>
   </main>

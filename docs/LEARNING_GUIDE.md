@@ -6,9 +6,9 @@ result it produced here. Read the sections in order: each builds on the previous
 
 Suggested route through the docs:
 [README](../README.md) -> [Architecture](ARCHITECTURE.md) -> [Model selection](MODEL_SELECTION.md)
--> [RAG](RAG.md) -> [Agents and MCP](AGENTS_AND_MCP.md) -> [Burn scars](BURN_SCARS.md)
--> [Voice](VOICE.md) -> [Fine-tuning](FINE_TUNING.md) -> [Operations](OPS.md)
--> [Interview guide](INTERVIEW_GUIDE.md).
+-> [Live mode](LIVE.md) -> [Smoke](SMOKE.md) -> [Burn scars](BURN_SCARS.md)
+-> [Unreported burns](HIDDEN_FIRES.md) -> [Agents and MCP](AGENTS_AND_MCP.md)
+-> [Operations](OPS.md) -> [Interview guide](INTERVIEW_GUIDE.md).
 
 ---
 
@@ -54,22 +54,29 @@ Suggested route through the docs:
 | IoU | Overlap of predicted and true areas | `train.py`, `compare.py` | Paired bootstrap CI for every gap |
 | Domain shift | A model trained in one place fails in another | `parali/detect/punjab.py` | US wildfire model flags 81-96% of post-harvest Punjab as burned |
 | Satellite data access (STAC, COGs) | Search and read only the needed pixels from cloud-hosted images | `parali/detect/sentinel.py` | Sentinel-2 tiles read without an account |
+| Change detection | Compare two images of the same place to find what changed | `parali/detect/hidden.py` | Burned fields go dark in NIR and visible; harvested ones go pale |
+| Spectral indices (NBR, MIRBI) | Band ratios designed to highlight burned ground | `hidden.py` | MIRBI change alone: AUC 0.83 at 400 m blocks |
 
-## 5. Retrieval-augmented generation (RAG)
+## 5. Learning with weak and indirect labels
 
 | Concept | In plain words | Where | Result here |
 | --- | --- | --- | --- |
-| OCR | Read text from scanned pages | `parali/advise/ocr.py` | 5 scanned notices made searchable |
-| Chunking | Split documents into passages for search | `parali/advise/chunking.py` | Fixed windows beat structure and semantic splits |
-| Embeddings | Turn text into vectors where similar meanings are close | `parali/advise/embed.py` | Multilingual model, English and Hindi |
-| BM25 keyword search | Classic word-match ranking | `parali/advise/index.py` | Recall@1 0.55 |
-| Hybrid search + rank fusion | Combine keyword and vector results by rank | `parali/advise/retrieve.py` | Recall@1 0.61 |
-| Cross-encoder reranking | Read question and passage together to score relevance | `retrieve.py`, `embed.py` | Recall@1 0.95; Hindi 0.10 -> 1.00 with a multilingual reranker |
-| Abstention | Say "not found" when nothing relevant is retrieved | `parali/advise/answer.py` | 47 of 50 answer/refuse decisions correct |
-| Guardrails | Check citations and numbers; flag prompt injection | `parali/advise/guard.py` | Caught swapped figures in LLM drafts |
-| GraphRAG | A reviewed knowledge graph of facts, linked to answers | `parali/advise/graph.py` | Key-fact recall 68% -> 79% (quote mode) |
-| RAG evaluation | Score retrieval and answers separately against gold pages and facts | `parali/advise/evaluate.py` | 50-question set incl. 10 Hindi and 12 unanswerable |
-| LLM-as-judge (+ meta-evaluation) | A second model grades answers; we measure how far to trust it | `parali/advise/judge.py` | Faithfulness verdicts usable (35/37 quotes judged supported); relevance too lenient (kappa 0.18-0.53) |
+| Weak supervision | Use labels from another, imperfect source instead of hand labels | `parali/detect/hidden.py` | VIIRS detections label Sentinel-2 blocks |
+| Matching the label's scale | Compute features at the resolution the labels are accurate to | `hidden.py` | Single pixels: 1.1x enrichment; 400 m blocks: AUC 0.82 |
+| Positive-unlabeled (PU) learning | Known positives vs "everything else", which hides some positives | `hidden.py` | Leave-one-area-out AUC 0.79-0.86 |
+| Elkan-Noto correction (and when it fails) | Rescale PU scores into probabilities with c = P(labelled given positive) | `hidden.py` (tried, rejected) | c = 0.004 (VIIRS would see under 1% of burns): scores too weakly separated, so no count of missed fires is claimed |
+| Spatial hold-out | Test in a place the model never saw | `hidden.evaluate` | Shows the learned model holds where a hand rule fails (Kaithal 0.79 vs 0.66) |
+
+## 5b. Causal-style estimates from observational data
+
+| Concept | In plain words | Where | Result here |
+| --- | --- | --- | --- |
+| Additive models and backfitting | Fit a sum of parts, each to what the others leave unexplained | `parali/smoke/model.py` | LightGBM weather part + log-linear fire part |
+| Shape constraints | Build domain knowledge in: more fires can't mean less smoke | `model.py` (beta >= 0) | Non-negative regression on the fire term |
+| Counterfactual attribution | Predict with and without the cause; the difference is its share | `model.py` (`share`) | Fires added 7-13% of Delhi's PM2.5 in 2025, 10-21% in the smoky weeks |
+| Confounding with seasonality | Two things peaking together make each other's effect hard to separate | [Smoke, section 3](SMOKE.md) | Shown as a low-high range, not one number |
+| Fair baselines | Compare only with what is available when the forecast is made | `model.evaluate` | Beats "measured 4 days ago" (44.8 -> 32.6 MAE); yesterday's value is not available in time |
+| Physical feature design | Encode how the world works: wind carries smoke from fire to city | `model.fire_points` | Each fire weighted by the cosine between wind and the fire-to-Delhi direction |
 
 ## 6. Agents and tools
 
@@ -78,46 +85,31 @@ Suggested route through the docs:
 | Multi-agent workflow (LangGraph) | Several steps with their own role and state | `parali/agents/bulletin.py` | Monitor -> analyst -> writer bulletin, EN + HI |
 | Structured outputs | The LLM must return data matching a schema | `bulletin.py` (Pydantic) | Numbers come from code, not the LLM |
 | Human in the loop | An official approves before publishing | `/api/bulletin/approve` | Approval recorded with name and time |
-| Tool use via MCP | A standard way for AI assistants to call our functions | `parali/agents/mcp_server.py` | 7 tools (risk, explanations, bulletin, search...) |
-| Memory / personalisation | Remember a farmer's district, crop and language | `parali/advise/memory.py` | Used to rewrite questions |
-| Agentic retrieval | Rewrite the query and search again when results look weak | `answer.py` (`retrieve`) | Only with an LLM connected |
+| Tool use via MCP | A standard way for AI assistants to call our functions | `parali/agents/mcp_server.py` | 8 tools (risk, explanations, bulletin, Delhi smoke, unreported burns...) |
+| Output checks for LLM text | Reject generated text whose numbers aren't in the facts or whose Hindi isn't Devanagari | `bulletin.py` | Falls back to the template when a check fails |
 
-## 7. Speech
+## 7. Removed: retrieval, speech and fine-tuning
 
-| Concept | In plain words | Where | Result here |
-| --- | --- | --- | --- |
-| Speech-to-text (Whisper) | Transcribe spoken questions | `parali/voice/asr.py` | Small: WER 0.57 on FLEURS Hindi |
-| WER / CER | Share of wrong words / characters | `parali/voice/evaluate.py` | Tiny and base unusable (wrong scripts) |
-| Text-to-speech | Read the answer aloud | `parali/app/static/app.js` | Browser voices: no model, no licence, no server cost |
-
-## 8. Fine-tuning and alignment
-
-| Concept | In plain words | Where | Result here |
-| --- | --- | --- | --- |
-| Synthetic data (doc2query) | An LLM writes questions a passage answers | `parali/tune/data.py` | 114 questions -> 68 kept |
-| Round-trip filtering | Keep a question only if search finds its source | `data.py` | Removes vague questions automatically |
-| LoRA | Train small add-on matrices instead of the whole model | `parali/tune/lora.py` | 1.75% of weights; cited answers 0/37 -> 19/37 |
-| Loss masking | Learn only from the answer tokens, not the prompt | `lora.py` | Also saves 2 GB of memory |
-| DPO (preference optimisation) | Learn from pairs: this answer is better than that one | `parali/tune/dpo.py` | Wrong refusals 17 -> 0, but correct refusals 3 -> 0: the pairs define the behaviour |
-| Teacher limits | A student model copies its teacher, good and bad | [Fine-tuning](FINE_TUNING.md) | Format learned; content capped by the quote teacher |
+An earlier version had a scheme Q&A assistant: hybrid retrieval with a multilingual reranker,
+GraphRAG, guardrails, an LLM judge, Whisper speech input, and a small LLM fine-tuned with LoRA and
+DPO. It was removed because officers in this workflow rarely need it. The code and evaluations
+are in the git history (before the commit "Remove the scheme Q&A assistant").
 
 ## 9. Operations (MLOps / LLMOps)
 
 | Concept | In plain words | Where | Result here |
 | --- | --- | --- | --- |
-| Experiment tracking | Every run's settings, metrics and files in one place | `parali/ops/tracking.py` | 30 runs across 5 experiments in MLflow |
+| Experiment tracking | Every run's settings, metrics and files in one place | `parali/ops/tracking.py` | Forecast, burn-scar, smoke and unreported-burn experiments in MLflow |
 | Model registry, champion/challenger | Versioned models; a new one goes live only if it is better | `tracking.py` | Rule unit-tested |
 | Drift (PSI, KS) | Has the input or output distribution changed? | `parali/ops/drift.py` | 2025: big input drift, ranking still holds |
-| Tracing | Time and details of each step of one request | `parali/ops/trace.py` | Reranker is the slow step (~5 s) |
-| Feedback loop | User ratings become new test cases | `parali/ops/feedback.py` | Found and fixed a sentence-splitting bug |
-| Testing and CI | Automatic checks on every change | `tests/`, `.github/workflows/ci.yml` | Unit tests for leakage, metrics, guardrails, DPO maths |
+| Testing and CI | Automatic checks on every change | `tests/`, `.github/workflows/ci.yml` | Unit tests for leakage, metrics, wind alignment, burn signal, the APIs |
 | Online evaluation, live data | Run the model on data arriving now and score it as answers come in | `parali/live.py` ([Live mode](LIVE.md)) | 2026 so far: PR-AUC 0.227 vs rule 0.144 |
 | Containers and deployment | Same environment everywhere; public demo | `Dockerfile`, `deploy/huggingface/` | Image verified; Space script tested |
 
 ## 10. Not covered (and why)
 
-- **Training an LLM from scratch or full RLHF with a reward model**: needs GPUs and far more
-  data. DPO covers preference learning without a reward model.
+- **Training or fine-tuning LLMs**: tried with LoRA and DPO and removed with the assistant (see
+  section 7); nothing in the current product needs an LLM to work.
 - **Image generation (diffusion)**: no use in this problem.
 - **Vision-language models**: the burn-scar task needs pixel masks, which a segmentation model
   gives directly.
