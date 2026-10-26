@@ -1,0 +1,23 @@
+{
+  "features": [
+    "delhi_u",
+    "delhi_v",
+    "delhi_wind",
+    "delhi_blh_mean",
+    "delhi_blh_min",
+    "delhi_temp",
+    "delhi_rh",
+    "delhi_rain",
+    "haryana_u_prev",
+    "haryana_v_prev",
+    "punjab_u_prev",
+    "punjab_v_prev",
+    "day_of_season"
+  ],
+  "beta": {
+    "fires_near": 0.02797,
+    "fires_mid": 0.0,
+    "fires_far": 0.0
+  },
+  "intercept": -0.026146654773470043
+}

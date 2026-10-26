@@ -40,6 +40,7 @@
     <aside class="panel" aria-label="Controls and details">
       <nav class="tabs" role="tablist" aria-label="Panels">
         <button class="tab active" role="tab" id="tab-risk" aria-selected="true" aria-controls="pane-risk">Risk</button>
+        <button class="tab" role="tab" id="tab-air" aria-selected="false" aria-controls="pane-air">Delhi air</button>
         <button class="tab" role="tab" id="tab-bulletin" aria-selected="false" aria-controls="pane-bulletin">Bulletin</button>
       </nav>
 
@@ -73,6 +74,32 @@
           <p id="metrics-line"></p>
           <p>Cells are ~36 km² H3 hexagons. Probabilities are calibrated on the 2024 season.
             <span id="data-line">Data: NASA FIRMS (VIIRS), Open-Meteo ERA5, geoBoundaries.</span></p>
+        </section>
+      </div>
+
+      <div class="pane" id="pane-air" role="tabpanel" aria-labelledby="tab-air" hidden>
+        <section class="card" id="air-card">
+          <div class="card-head"><h2>Smoke reaching Delhi</h2><span class="hint" id="air-when"></span></div>
+          <div class="stat-row">
+            <div class="stat"><span class="stat-value" id="air-pm">-</span><span class="stat-label" id="air-pm-label">PM2.5 in Delhi, µg/m³</span></div>
+            <div class="stat"><span class="stat-value" id="air-share">-</span><span class="stat-label">of it from crop fires (low-high estimate)</span></div>
+          </div>
+          <p class="air-cat" id="air-cat"></p>
+          <h3>The season</h3>
+          <ul class="air-legend" aria-hidden="true">
+            <li><i class="key-dot"></i>Measured</li>
+            <li><i class="key-line"></i>Model</li>
+            <li><i class="key-area"></i>Added by crop fires</li>
+            <li><i class="key-ref"></i>India's 24-hour limit (60)</li>
+          </ul>
+          <div class="air-chart-wrap">
+            <svg id="air-chart" class="air-chart" role="img" aria-label="Delhi PM2.5 across the season: measured, modelled, and the part added by crop fires"></svg>
+          </div>
+          <h3 id="air-next-title">Next 3 days</h3>
+          <ul class="air-next" id="air-next"></ul>
+          <h3>Where the fire smoke came from</h3>
+          <ul class="air-districts" id="air-districts"></ul>
+          <p class="muted small" id="air-note"></p>
         </section>
       </div>
 

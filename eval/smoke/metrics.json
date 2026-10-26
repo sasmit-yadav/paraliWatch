@@ -1,0 +1,80 @@
+{
+  "beta": {
+    "low": {
+      "fires_near": 0.028,
+      "fires_mid": 0.0,
+      "fires_far": 0.0
+    },
+    "high": {
+      "fires_near": 0.0026,
+      "fires_mid": 0.05,
+      "fires_far": 0.0
+    }
+  },
+  "seasons": {
+    "2024": {
+      "days": 92,
+      "season_average": {
+        "mae": 45.5,
+        "mae_peak": 70.6,
+        "corr": 0.832
+      },
+      "weather_only": {
+        "mae": 38.8,
+        "mae_peak": 65.9,
+        "corr": 0.87
+      },
+      "weather_and_fires": {
+        "mae": 37.5,
+        "mae_peak": 63.7,
+        "corr": 0.883
+      },
+      "yesterday_measured": {
+        "mae": 36.2,
+        "mae_peak": 51.5,
+        "corr": 0.906
+      },
+      "measured_4_days_before": {
+        "mae": 51.1,
+        "mae_peak": 52.8,
+        "corr": 0.718
+      },
+      "fire_share_low": 0.075,
+      "fire_share_high": 0.139,
+      "fire_share_peak_low": 0.077,
+      "fire_share_peak_high": 0.147
+    },
+    "2025": {
+      "days": 84,
+      "season_average": {
+        "mae": 34.7,
+        "mae_peak": 49.0,
+        "corr": 0.898
+      },
+      "weather_only": {
+        "mae": 33.2,
+        "mae_peak": 49.5,
+        "corr": 0.935
+      },
+      "weather_and_fires": {
+        "mae": 32.6,
+        "mae_peak": 46.7,
+        "corr": 0.937
+      },
+      "yesterday_measured": {
+        "mae": 27.2,
+        "mae_peak": 36.5,
+        "corr": 0.927
+      },
+      "measured_4_days_before": {
+        "mae": 44.8,
+        "mae_peak": 61.5,
+        "corr": 0.848
+      },
+      "fire_share_low": 0.071,
+      "fire_share_high": 0.133,
+      "fire_share_peak_low": 0.097,
+      "fire_share_peak_high": 0.208
+    }
+  }
+}

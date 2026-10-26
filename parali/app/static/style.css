@@ -222,6 +222,33 @@ button, input, textarea { font: inherit; color: inherit; }
 }
 .approve input:focus { border-color: var(--accent); outline: none; }
 
+/* ---------- Delhi air ---------- */
+.air-cat { margin: 10px 0 0; font-size: 13px; color: var(--muted); }
+.air-cat b { color: var(--ink); }
+.air-legend { list-style: none; display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0 0 6px; padding: 0; font-size: 11.5px; color: var(--muted); }
+.air-legend li { display: inline-flex; align-items: center; gap: 6px; }
+.key-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ink); }
+.key-line { width: 14px; height: 2px; background: #9a9a9a; }
+.key-area { width: 12px; height: 10px; background: var(--risk-3); opacity: 0.75; border-radius: 1px; }
+.key-ref { width: 14px; border-top: 1px dashed var(--faint); }
+.air-chart-wrap { position: relative; }
+.air-chart { display: block; width: 100%; height: 170px; }
+.air-chart .grid { stroke: var(--line); stroke-width: 1; }
+.air-chart .axis { fill: var(--faint); font-size: 10px; font-family: var(--font); }
+.air-chart .ref { stroke: var(--faint); stroke-dasharray: 3 3; }
+.air-chart .model { fill: none; stroke: #9a9a9a; stroke-width: 2; }
+.air-chart .model.ahead { stroke-dasharray: 4 3; }
+.air-chart .fire { fill: var(--risk-3); opacity: 0.75; }
+.air-chart .obs { fill: var(--ink); stroke: var(--surface-2); stroke-width: 1.5; }
+.air-chart .cursor { stroke: var(--accent); stroke-width: 1.5; }
+.air-chart .hover { stroke: var(--muted); stroke-width: 1; }
+.air-next, .air-districts { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; font-size: 12.5px; border-top: 1px solid var(--line); }
+.air-next li, .air-districts li { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; padding: 7px 0; border-bottom: 1px solid var(--line); align-items: center; }
+.air-next .val { font-family: var(--font-cond); font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.air-next .sub { grid-column: 1 / -1; color: var(--muted); font-size: 11.5px; }
+.air-districts .bar { grid-column: 1 / -1; height: 4px; background: var(--risk-3); border-radius: 0 2px 2px 0; }
+.air-districts .pct { color: var(--muted); font-variant-numeric: tabular-nums; }
+
 /* scrollbars */
 .pane { scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
 

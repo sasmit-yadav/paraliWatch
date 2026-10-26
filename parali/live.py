@@ -192,9 +192,24 @@ def refresh(today: date | None = None) -> dict:
         "metrics": metrics,
         "build_seconds": round(time.time() - t0, 1),
     }
+    meta["smoke"] = _smoke(fires_now, last_data, grid, year)
     (config.LIVE_DIR / "meta.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
     log.info("live %s rebuilt in %.0f s (%d days)", year, meta["build_seconds"], panel["date"].nunique())
     return meta
+
+
+def _smoke(fires_now: pd.DataFrame, last_data: date, grid: pd.DataFrame, year: int) -> bool:
+    """Delhi PM2.5 and the fires' share for the live season plus the next 3 days. Optional: a
+    failure here (air-quality archive or weather down) never stops the fire forecast."""
+    from parali.smoke import model as smoke
+
+    try:
+        series = smoke.live(fires_now, last_data, grid.set_index("cell"), year)
+        series.to_parquet(config.LIVE_DIR / f"smoke_{year}.parquet", index=False)
+        return True
+    except Exception as exc:
+        log.warning("live smoke update failed: %s", exc)
+        return False
 
 
 def meta() -> dict | None:

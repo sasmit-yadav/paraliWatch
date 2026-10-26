@@ -95,6 +95,7 @@ async function loadDay() {
   renderTop(top);
   if (state.selected) selectCell(state.selected, false);
   loadBulletin(d);
+  loadAir(d);
 }
 
 async function loadBulletin(d) {
@@ -407,7 +408,7 @@ $("date-range").addEventListener("pointerleave", () => {
 });
 
 // Tabs
-const TABS = ["risk", "bulletin"];
+const TABS = ["risk", "air", "bulletin"];
 function showTab(name) {
   for (const t of TABS) {
     const on = t === name;
@@ -437,3 +438,105 @@ $("approve-form").addEventListener("submit", async (e) => {
   });
   if (res.ok) { state.bulletin = await res.json(); renderBulletin(); }
 });
+
+// ---------- Delhi air: PM2.5, the crop fires' share, next 3 days (parali/smoke) ----------
+// India's PM2.5 index bands (CPCB, 24-hour average, µg/m³)
+const AQI = [[30, "Good"], [60, "Satisfactory"], [90, "Moderate"], [120, "Poor"], [250, "Very poor"], [Infinity, "Severe"]];
+const aqi = (pm) => AQI.find(([max]) => pm <= max)[1];
+const shortDate = (iso) => new Date(iso + "T00:00:00").toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" });
+const range = (lo, hi) => `${Math.round(100 * lo)}-${Math.round(100 * hi)}%`;
+
+async function loadAir(d) {
+  let a;
+  try { a = await getJSON(`/api/smoke?${qs(d)}`); } catch { a = null; }
+  if (state.dates[state.index] !== d) return;
+  state.air = a;
+  $("tab-air").hidden = !a;
+  if (!a) { if (!$("pane-air").hidden) showTab("risk"); return; }
+  const day = a.day;
+  const measured = day.measured !== null;
+  const pm = measured ? day.measured : day.predicted;
+  $("air-when").textContent = shortDate(day.date);
+  $("air-pm").textContent = Math.round(pm);
+  $("air-pm-label").textContent = measured ? "PM2.5 in Delhi, µg/m³ (measured)" : "PM2.5 in Delhi, µg/m³ (model; not measured yet)";
+  $("air-share").textContent = range(day.share_low, day.share_high);
+  const ug = (s) => Math.round(day.predicted * s);
+  $("air-cat").innerHTML = `<b>${aqi(pm)}</b> air (India's index). Crop fires added about <b>${ug(day.share_low)}-${ug(day.share_high)} µg/m³</b>; the rest is local pollution held in by the weather.`;
+  const live = state.mode === "live";
+  $("air-next-title").textContent = live ? "Next 3 days (forecast)" : "The 3 days after (model vs measured)";
+  $("air-next").innerHTML = a.next.map((n) => `
+    <li><span>${shortDate(n.date)}</span><span class="val">${Math.round(n.predicted)}</span>
+      <span class="sub">${aqi(n.predicted)} · fires ${range(n.share_low, n.share_high)}${n.measured !== null ? ` · measured ${Math.round(n.measured)}` : ""}</span></li>`).join("")
+    || `<li><span class="muted">No days after this one in the season.</span></li>`;
+  const top = day.districts.length ? day.districts[0].share : 1;
+  $("air-districts").innerHTML = day.districts.map((x) => `
+    <li><span>${esc(x.district)}, ${esc(x.state)}</span><span class="pct">${pct(x.share)}</span>
+      <span class="bar" style="width:${Math.max(3, Math.round((100 * x.share) / top))}%"></span></li>`).join("")
+    || `<li><span class="muted">No fires upwind of Delhi in the 3 days before.</span></li>`;
+  const t = a.test;
+  $("air-note").textContent =
+    (t && t.weather_and_fires ? `Model: the weather plus the fires upwind in the previous 3 days. On the unseen 2025 season its average error was ${t.weather_and_fires} µg/m³ (season-average guess ${t.season_average}, weather alone ${t.weather_only}). ` : "") +
+    (a.score.mae !== null ? `This season so far: ${a.score.mae} µg/m³ over ${a.score.days} measured days. ` : "") +
+    "Measurements: US Embassy monitor, New Delhi (OpenAQ). The share is a range because the season's timing and the burning overlap; see docs/SMOKE.md.";
+  renderAirChart();
+}
+
+function renderAirChart() {
+  const a = state.air;
+  const svg = $("air-chart");
+  if (!a || $("pane-air").hidden) return;
+  const W = svg.clientWidth || 360, H = 170, L = 30, R = 6, T = 8, B = 18;
+  const rows = a.series;
+  const max = Math.max(150, ...rows.map((r) => Math.max(r.predicted, r.measured || 0))) * 1.05;
+  const x = (i) => L + (i * (W - L - R)) / Math.max(1, rows.length - 1);
+  const y = (v) => T + (H - T - B) * (1 - v / max);
+  const step = max > 300 ? 100 : 50;
+  let g = "";
+  for (let v = 0; v <= max; v += step) g += `<line class="grid" x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}"/><text class="axis" x="${L - 4}" y="${y(v) + 3}" text-anchor="end">${v}</text>`;
+  g += `<line class="ref" x1="${L}" x2="${W - R}" y1="${y(60)}" y2="${y(60)}"/>`;
+  // fire part: between the model without fires and the model (low estimate)
+  const top = rows.map((r, i) => `${x(i)},${y(r.predicted)}`);
+  const base = rows.map((r, i) => `${x(i)},${y(r.without_fires)}`).reverse();
+  g += `<polygon class="fire" points="${top.concat(base).join(" ")}"/>`;
+  const firstAhead = rows.findIndex((r) => r.forecast);
+  const past = firstAhead < 0 ? rows : rows.slice(0, firstAhead + 1);
+  g += `<polyline class="model" points="${past.map((r, i) => `${x(i)},${y(r.predicted)}`).join(" ")}"/>`;
+  if (firstAhead > 0) g += `<polyline class="model ahead" points="${rows.slice(firstAhead - 1).map((r, j) => `${x(j + firstAhead - 1)},${y(r.predicted)}`).join(" ")}"/>`;
+  rows.forEach((r, i) => { if (r.measured !== null) g += `<circle class="obs" cx="${x(i)}" cy="${y(r.measured)}" r="2.6"/>`; });
+  const sel = rows.findIndex((r) => r.date === a.day.date);
+  if (sel >= 0) g += `<line class="cursor" x1="${x(sel)}" x2="${x(sel)}" y1="${T}" y2="${H - B}"/>`;
+  rows.forEach((r, i) => { if (r.date.endsWith("-01")) g += `<text class="axis" x="${x(i)}" y="${H - 4}" text-anchor="middle">${new Date(r.date + "T00:00:00").toLocaleDateString("en-IN", { month: "short" })}</text>`; });
+  g += `<line class="hover" id="air-hover" x1="0" x2="0" y1="${T}" y2="${H - B}" visibility="hidden"/>`;
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  svg.innerHTML = g;
+  svg.dataset.geom = JSON.stringify({ L, R, W, n: rows.length });
+}
+
+const airTip = document.createElement("div");
+airTip.className = "tooltip";
+airTip.hidden = true;
+document.querySelector(".air-chart-wrap").appendChild(airTip);
+$("air-chart").addEventListener("mousemove", (e) => {
+  const a = state.air;
+  if (!a) return;
+  const { L, R, W, n } = JSON.parse($("air-chart").dataset.geom || "{}");
+  const box = $("air-chart").getBoundingClientRect();
+  const px = ((e.clientX - box.left) * W) / box.width;
+  const i = Math.max(0, Math.min(n - 1, Math.round(((px - L) * (n - 1)) / (W - L - R))));
+  const r = a.series[i];
+  const hx = L + (i * (W - L - R)) / Math.max(1, n - 1);
+  const line = $("air-hover");
+  line.setAttribute("x1", hx); line.setAttribute("x2", hx); line.setAttribute("visibility", "visible");
+  airTip.innerHTML = `<b>${shortDate(r.date)}</b> · model ${Math.round(r.predicted)}${r.measured !== null ? ` · measured ${Math.round(r.measured)}` : ""} · fires ${range(r.share_low, r.share_high)}${r.forecast ? " · forecast" : ""}`;
+  airTip.hidden = false;
+  const left = (hx / W) * box.width;
+  airTip.style.left = `${Math.min(Math.max(0, left - 90), box.width - 200)}px`;
+  airTip.style.top = "-30px";
+});
+$("air-chart").addEventListener("mouseleave", () => {
+  airTip.hidden = true;
+  const line = $("air-hover");
+  if (line) line.setAttribute("visibility", "hidden");
+});
+$("tab-air").addEventListener("click", () => requestAnimationFrame(renderAirChart));
+window.addEventListener("resize", renderAirChart);

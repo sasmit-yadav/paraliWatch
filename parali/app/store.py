@@ -42,6 +42,46 @@ class Store:
         return df
 
     @cached_property
+    def smoke(self) -> pd.DataFrame | None:
+        """Delhi PM2.5, the smoke model's estimate and the fires' share per day (parali.smoke)."""
+        path = self.demo_dir / f"smoke_{self.year}.parquet"
+        if not path.exists():
+            return None
+        df = pd.read_parquet(path)
+        df["date"] = pd.to_datetime(df["date"]).dt.date
+        if "forecast" not in df:
+            df["forecast"] = False
+        return df.set_index("date")
+
+    def smoke_day(self, d: date) -> dict | None:
+        s = self.smoke
+        if s is None or d not in s.index:
+            return None
+
+        def row(day: date) -> dict:
+            r = s.loc[day]
+            pm = None if pd.isna(r["pm25"]) else round(float(r["pm25"]), 1)
+            return {
+                "date": day.isoformat(),
+                "measured": pm,
+                "predicted": float(r["predicted"]),
+                "without_fires": float(r["no_fires"]),
+                "share_low": float(r["share_low"]),
+                "share_high": float(r["share_high"]),
+                "forecast": bool(r["forecast"]),
+            }
+
+        measured = s.dropna(subset=["pm25"])
+        measured = measured[~measured["forecast"]]
+        err = (measured["predicted"] - measured["pm25"]).abs()
+        return {
+            "day": {**row(d), "districts": json.loads(s.loc[d, "districts"])},
+            "next": [row(d + timedelta(days=k)) for k in (1, 2, 3) if d + timedelta(days=k) in s.index],
+            "series": [row(day) for day in s.index],
+            "score": {"days": int(len(err)), "mae": round(float(err.mean()), 1) if len(err) else None},
+        }
+
+    @cached_property
     def districts(self) -> dict:
         return json.loads((self.demo_dir / "districts.geojson").read_text(encoding="utf-8"))
 

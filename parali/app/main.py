@@ -83,6 +83,7 @@ CACHEABLE = (
     "/api/districts",
     "/api/cell/",
     "/api/district-summary",
+    "/api/smoke",
 )
 
 
@@ -219,6 +220,29 @@ def districts() -> dict:
 def district_summary(date: str | None = None, season: int | None = None) -> list[dict]:
     st = _season(season)
     return st.district_summary(_parse_day(date, st))
+
+
+@app.get("/api/smoke")
+def smoke(date: str | None = None, season: int | None = None) -> dict:
+    """Delhi's PM2.5 that day (measured and modelled), the share added by crop fires as a low-high
+    range, the districts the smoke came from, the next 3 days, and the season's daily series."""
+    st = _season(season)
+    d = _parse_day(date, st)
+    out = st.smoke_day(d)
+    if out is None:
+        raise HTTPException(404, "No smoke estimate for this date (run: python -m parali smoke)")
+    return {**out, "test": _smoke_metrics()}
+
+
+@lru_cache(maxsize=1)
+def _smoke_metrics() -> dict:
+    path = config.EVAL_DIR / "smoke" / "metrics.json"
+    if not path.exists():
+        return {}
+    m = json.loads(path.read_text(encoding="utf-8"))["seasons"]["2025"]
+    keys = ("season_average", "weather_only", "weather_and_fires", "yesterday_measured")
+    shares = {"share_low": m["fire_share_low"], "share_high": m["fire_share_high"]}
+    return {k: m[k]["mae"] for k in keys} | shares
 
 
 @app.get("/api/bulletin")
