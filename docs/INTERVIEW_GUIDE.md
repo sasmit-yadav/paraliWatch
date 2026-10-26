@@ -4,6 +4,8 @@ How to present this project in an interview, what to say about each design decis
 to the questions interviewers usually ask. Every number here comes from `eval/` and can be shown
 live.
 
+File-by-file explanation of the code: [CODE_GUIDE.md](CODE_GUIDE.md).
+
 ## 1. The 30-second pitch
 
 > Every October and November, farmers in Punjab and Haryana burn paddy straw, and the smoke reaches
