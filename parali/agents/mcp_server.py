@@ -20,9 +20,7 @@ from parali.app.store import Store
 
 mcp = MCPServer(
     "parali-watch",
-    instructions=(
-        "Crop-residue fire risk forecasts, explanations, bulletins and scheme answers for Punjab and Haryana."
-    ),
+    instructions="Crop-residue fire risk forecasts, explanations and bulletins for Punjab and Haryana.",
 )
 
 
@@ -110,18 +108,6 @@ def daily_bulletin(date: str | None = None) -> dict:
 
     d = _day(date)
     return (bulletin.load(d) or bulletin.generate(d)).model_dump(mode="json")
-
-
-@mcp.tool()
-def search_schemes(question: str) -> dict:
-    """Answer a question about crop-residue schemes, subsidies or alternatives to burning, from
-    official documents, with page citations. Works in English and Hindi."""
-    from parali.advise.answer import answer
-
-    try:
-        return answer(question).to_dict()
-    except FileNotFoundError:
-        return {"error": "The document index has not been built. Run: python -m parali index"}
 
 
 def main() -> None:

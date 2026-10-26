@@ -33,33 +33,6 @@ def cmd_train(args) -> None:
     logging.info("Model, eval/RESULTS.md and demo files written")
 
 
-def cmd_index(args) -> None:
-    from parali.advise import index
-
-    for strategy in args.strategies:
-        index.build(strategy=strategy)
-
-
-def cmd_add_url(args) -> None:
-    from parali.advise.fetch import add_url
-
-    logging.info("Saved %s. Run `python -m parali index` to include it.", add_url(args.url, args.title))
-
-
-def cmd_ocr(args) -> None:
-    from parali.advise import ocr
-
-    for path in ocr.run(only_missing_text=not args.all):
-        logging.info("wrote %s", path)
-
-
-def cmd_graph(args) -> None:
-    from parali.advise import graph, index
-    from parali.advise.ingest import load_corpus
-
-    graph.extract(index.make_chunks(load_corpus(), "structure"))
-
-
 def cmd_live(args) -> None:
     import json
 
@@ -81,14 +54,6 @@ def cmd_track(args) -> None:
     from parali.ops import tracking
 
     print(json.dumps(tracking.backfill(force=args.force), indent=2))
-
-
-def cmd_ask(args) -> None:
-    import json
-
-    from parali.advise.answer import answer
-
-    print(json.dumps(answer(" ".join(args.question)).to_dict(), ensure_ascii=False, indent=2))
 
 
 def cmd_bulletin(args) -> None:
@@ -124,16 +89,6 @@ def main() -> None:
     p_serve = sub.add_parser("serve", help="run the dashboard and API")
     p_serve.add_argument("--host", default="127.0.0.1")
     p_serve.add_argument("--port", type=int, default=8000)
-    p_index = sub.add_parser("index", help="index the documents in data/corpus for the assistant")
-    p_index.add_argument("--strategies", nargs="+", default=[config.CHUNK_STRATEGY])
-    p_url = sub.add_parser("add-url", help="add an official web page to the corpus by its link")
-    p_url.add_argument("url")
-    p_url.add_argument("--title")
-    p_ocr = sub.add_parser("ocr", help="OCR scanned PDFs in data/corpus (needs Tesseract)")
-    p_ocr.add_argument("--all", action="store_true", help="OCR every PDF, not only those without text")
-    sub.add_parser("graph", help="extract the knowledge graph from the documents (needs an LLM)")
-    p_ask = sub.add_parser("ask", help="ask the assistant a question")
-    p_ask.add_argument("question", nargs="+")
     p_bul = sub.add_parser("bulletin", help="write the district bulletin for a date")
     p_bul.add_argument("date")
     sub.add_parser("mcp", help="run the MCP server over stdio")
@@ -152,16 +107,6 @@ def main() -> None:
         cmd_train(args)
     elif args.command == "serve":
         cmd_serve(args)
-    elif args.command == "index":
-        cmd_index(args)
-    elif args.command == "add-url":
-        cmd_add_url(args)
-    elif args.command == "ocr":
-        cmd_ocr(args)
-    elif args.command == "graph":
-        cmd_graph(args)
-    elif args.command == "ask":
-        cmd_ask(args)
     elif args.command == "bulletin":
         cmd_bulletin(args)
     elif args.command == "mcp":

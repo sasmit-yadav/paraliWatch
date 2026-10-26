@@ -41,7 +41,6 @@
       <nav class="tabs" role="tablist" aria-label="Panels">
         <button class="tab active" role="tab" id="tab-risk" aria-selected="true" aria-controls="pane-risk">Risk</button>
         <button class="tab" role="tab" id="tab-bulletin" aria-selected="false" aria-controls="pane-bulletin">Bulletin</button>
-        <button class="tab" role="tab" id="tab-ask" aria-selected="false" aria-controls="pane-ask">Assistant</button>
       </nav>
 
       <div class="pane" id="pane-risk" role="tabpanel" aria-labelledby="tab-risk">
@@ -98,28 +97,6 @@
         </section>
       </div>
 
-      <div class="pane" id="pane-ask" role="tabpanel" aria-labelledby="tab-ask" hidden>
-        <section class="card" id="ask-card">
-          <h2>Ask about schemes</h2>
-          <p class="muted small">Answers come only from official documents, with page references. English or Hindi, typed or spoken.</p>
-          <form id="ask-form">
-            <textarea id="ask-input" rows="3" maxlength="500" placeholder="e.g. पराली न जलाने पर कितना प्रोत्साहन मिलता है?" aria-label="Your question"></textarea>
-            <div class="ask-actions">
-              <button type="submit" class="btn">Ask</button>
-              <button type="button" id="mic" class="btn btn-ghost" aria-label="Ask by voice" title="Ask by voice (Hindi or English)">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><path d="M12 17v5"/></svg>
-                <span id="mic-label">Speak</span>
-              </button>
-            </div>
-          </form>
-          <div class="examples" id="examples" aria-label="Example questions">
-            <button type="button" class="chip">Up to what percentage can power plants co-fire paddy straw pellets?</button>
-            <button type="button" class="chip">पराली न जलाने पर कितना प्रोत्साहन मिलता है?</button>
-            <button type="button" class="chip">What moisture content must biomass pellets have?</button>
-          </div>
-          <div id="ask-answer" class="answer" hidden></div>
-        </section>
-      </div>
     </aside>
 
     <section class="stage" aria-label="Map and season timeline">

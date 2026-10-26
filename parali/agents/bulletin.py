@@ -19,7 +19,7 @@ from langgraph.graph import END, StateGraph
 from pydantic import BaseModel, Field, ValidationError
 
 from parali import config
-from parali.advise import guard, llm
+from parali.agents import llm
 from parali.app.store import Store
 
 log = logging.getLogger(__name__)
@@ -209,6 +209,22 @@ def consistency_problems(en: Text, hi: Text, focus: list[DistrictAlert]) -> list
     return problems
 
 
+NUMBER = re.compile(r"(?<![\w.])(\d[\d,]*(?:\.\d+)?)")
+DIGITS = re.compile(r"\d+")
+HINDI_DIGITS = str.maketrans("०१२३४५६७८९", "0123456789")
+
+
+def unsupported_numbers(text: str, facts: str) -> set[str]:
+    """Numbers in the written bulletin that are not in the facts it was given (an LLM must not
+    invent figures). Every digit group in the facts counts, so "0.42" also allows "42"."""
+
+    def numbers(t: str) -> set[str]:
+        return {m.replace(",", "") for m in NUMBER.findall(t.translate(HINDI_DIGITS))}
+
+    allowed = numbers(facts) | set(DIGITS.findall(facts))
+    return {n for n in numbers(text) if n not in allowed}
+
+
 def writer(state: State) -> State:
     d, focus = state["date"], state["focus"]
     facts = json.dumps([f.model_dump() for f in focus], ensure_ascii=False)
@@ -227,7 +243,7 @@ def writer(state: State) -> State:
             cand_en, cand_hi = Text.model_validate(raw["en"]), Text.model_validate(raw["hi"])
             written = " ".join([cand_en.headline, cand_en.summary, *cand_en.actions])
             problems = consistency_problems(cand_en, cand_hi, focus)
-            if guard.unsupported_numbers(written, [facts]):
+            if unsupported_numbers(written, facts):
                 problems.append("numbers not in the facts")
             if not problems:
                 en, hi, used = cand_en, cand_hi, "llm"

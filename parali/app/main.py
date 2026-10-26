@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-from collections import OrderedDict
 from contextlib import asynccontextmanager
 from datetime import date
 from functools import lru_cache
@@ -19,26 +18,6 @@ from parali.app import seasons
 from parali.app.store import Store
 
 STATIC = config.ROOT / "parali" / "app" / "static"
-
-
-def _warm_up() -> None:
-    """Load the document index and models in the background at start-up (on by default; set
-    PARALI_WARMUP=0 to skip), so the first question is as fast as any other."""
-    import os
-    import threading
-
-    if os.environ.get("PARALI_WARMUP", "1") != "1":
-        return
-
-    def load() -> None:
-        try:
-            from parali.advise.answer import warm_up
-
-            warm_up()
-        except Exception:  # the app still works; the first real question will load them
-            pass
-
-    threading.Thread(target=load, daemon=True).start()
 
 
 LIVE_STATUS: dict = {"state": "off", "error": None}
@@ -77,7 +56,6 @@ def _live_updates() -> None:
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
-    _warm_up()
     _live_updates()
     yield
 
@@ -241,153 +219,6 @@ def districts() -> dict:
 def district_summary(date: str | None = None, season: int | None = None) -> list[dict]:
     st = _season(season)
     return st.district_summary(_parse_day(date, st))
-
-
-class Question(BaseModel):
-    question: str = Field(min_length=3, max_length=500)
-    user_id: str | None = Field(default=None, max_length=64)
-
-
-class ProfileIn(BaseModel):
-    district: str | None = Field(default=None, max_length=60)
-    crop: str | None = Field(default=None, max_length=40)
-    land_acres: float | None = Field(default=None, ge=0, le=10_000)
-    language: str | None = Field(default=None, pattern="^(en|hi)$")
-
-
-ANSWER_CACHE: OrderedDict = OrderedDict()  # recent answers, keyed by normalised question + profile + LLM
-
-
-@app.post("/api/ask")
-def ask(q: Question) -> dict:
-    """Answer a question about schemes and alternatives to burning, with page citations."""
-    from parali.advise import memory
-    from parali.advise.answer import answer
-    from parali.ops import feedback, trace
-
-    profile = memory.get(q.user_id) if q.user_id else None
-    key = (" ".join(q.question.lower().split()), repr(profile), config.LLM_MODEL)
-    try:
-        with trace.start("ask", question=q.question[:200]) as tr:
-            if key in ANSWER_CACHE:  # the same question again: answer instantly
-                ANSWER_CACHE.move_to_end(key)
-                out = {**ANSWER_CACHE[key], "cached": True}
-                trace.annotate(mode=out["mode"], cached=True)
-            else:
-                out = answer(q.question, profile).to_dict()
-                ANSWER_CACHE[key] = out
-                while len(ANSWER_CACHE) > 256:
-                    ANSWER_CACHE.popitem(last=False)
-    except FileNotFoundError as exc:
-        raise HTTPException(503, "Document index not built yet. Run: python -m parali index") from exc
-    out = {**out, "trace_id": tr.trace_id}
-    try:
-        feedback.record_answer(tr.trace_id, out)
-    except Exception:  # feedback storage must never break an answer
-        pass
-    return out
-
-
-@app.get("/api/assistant/status")
-def assistant_status() -> dict:
-    """Is the assistant ready to answer quickly? The first question after a fresh install
-    downloads the search models (~1 GB, once) and builds the document index; the first question
-    after a restart only loads them. The dashboard uses this to tell the user what is happening."""
-    from pathlib import Path
-
-    from parali.advise import answer as answer_mod
-    from parali.advise import embed
-
-    loaded = (
-        not answer_mod.WARMING.is_set()
-        and embed._embedder.cache_info().currsize > 0
-        and embed._reranker.cache_info().currsize > 0
-        and answer_mod.retriever.cache_info().currsize > 0
-    )
-    cache = Path(embed.CACHE)
-    downloaded = cache.exists() and sum(1 for _ in cache.rglob("*.onnx")) >= 2
-    indexed = any(config.INDEX_DIR.glob("*.chunks.jsonl"))
-    stage = "ready" if loaded else ("loading" if downloaded and indexed else "first_run")
-    return {"ready": loaded, "stage": stage, "models_downloaded": downloaded, "index_built": indexed}
-
-
-class Feedback(BaseModel):
-    trace_id: str = Field(min_length=8, max_length=64)
-    rating: int = Field(ge=-1, le=1)
-    comment: str | None = Field(default=None, max_length=1000)
-
-
-@app.post("/api/feedback")
-def post_feedback(f: Feedback) -> dict:
-    """Thumbs up (+1) or down (-1) on an answer, identified by the trace_id /api/ask returned."""
-    from parali.ops import feedback
-
-    if f.rating == 0:
-        raise HTTPException(422, "rating must be +1 or -1")
-    if not feedback.add(f.trace_id, f.rating, f.comment):
-        raise HTTPException(404, "Unknown trace_id")
-    return {"ok": True}
-
-
-@app.get("/api/ops/summary")
-def ops_summary(last: int = Query(500, ge=1, le=10_000)) -> dict:
-    """Latency per answer step (p50/p95) over recent traces, answer modes, and user feedback."""
-    from parali.ops import feedback, trace
-
-    return {"tracing": trace.summary(trace.load(last)), "feedback": feedback.summary()}
-
-
-@app.get("/api/ops/trace/{trace_id}")
-def get_trace(trace_id: str) -> dict:
-    from parali.ops import trace
-
-    t = trace.find(trace_id)
-    if t is None:
-        raise HTTPException(404, "Unknown trace_id")
-    return t
-
-
-MAX_AUDIO_BYTES = 5_000_000  # about 5 minutes of compressed speech
-
-
-@app.post("/api/transcribe")
-async def transcribe(request: Request, language: str | None = Query(None, pattern="^(en|hi)$")) -> dict:
-    """Speech to text (Hindi or English) for the ask box. Body: raw audio (webm/ogg/wav/mp3)."""
-    audio = await request.body()
-    if not audio:
-        raise HTTPException(400, "Empty audio")
-    if len(audio) > MAX_AUDIO_BYTES:
-        raise HTTPException(413, "Audio too long")
-    import importlib.util
-
-    if importlib.util.find_spec("faster_whisper") is None:
-        raise HTTPException(
-            501, "Voice input needs the optional 'voice' dependencies (uv sync --group voice)"
-        )
-    from parali.voice.asr import transcribe as run
-
-    try:
-        return run(audio, language)
-    except Exception as exc:  # undecodable audio
-        raise HTTPException(400, f"Could not read the audio: {exc}") from exc
-
-
-@app.get("/api/profile/{user_id}")
-def get_profile(user_id: str) -> dict:
-    from dataclasses import asdict
-
-    from parali.advise import memory
-
-    return asdict(memory.get(user_id))
-
-
-@app.put("/api/profile/{user_id}")
-def put_profile(user_id: str, p: ProfileIn) -> dict:
-    from dataclasses import asdict
-
-    from parali.advise import memory
-
-    return asdict(memory.save(memory.Profile(user_id, **p.model_dump())))
 
 
 @app.get("/api/bulletin")

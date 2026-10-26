@@ -19,8 +19,6 @@ find "$WORK/space" -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
 git -C "$ROOT" archive HEAD | tar -x -C "$WORK/space"
 rm -rf "$WORK/space/models/burn_scars" "$WORK/space/deploy"
 cp "$ROOT/deploy/huggingface/README.md" "$WORK/space/README.md"
-# load the search models while the Space starts, so the first question is fast
-printf '\nENV PARALI_WARMUP=1\n' >> "$WORK/space/Dockerfile"
 
 cd "$WORK/space"
 git add -A

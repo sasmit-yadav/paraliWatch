@@ -92,40 +92,20 @@ def ensure_dirs() -> None:
 
 
 # ---------------------------------------------------------------------------
-# Phase 2: farmer assistant (retrieval-augmented generation) and agents
-CORPUS_DIR = DATA_DIR / "corpus"  # official documents (PDF, HTML, TXT, MD) + optional sources.csv
-INDEX_DIR = DATA_DIR / "index"  # chunks, vector table, BM25 and graph built from the corpus
+# Bulletin agents (phase 2)
 BULLETIN_DIR = DATA_DIR / "bulletins"
-
-# Chosen on the evaluation set in eval/rag (see docs/RAG.md); override with env vars to experiment.
-EMBED_MODEL = os.environ.get(
-    "PARALI_EMBED_MODEL", "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
-)
-RERANK_MODEL = os.environ.get("PARALI_RERANK_MODEL", "BAAI/bge-reranker-v2-m3-int8")
-CHUNK_STRATEGY = os.environ.get("PARALI_CHUNK_STRATEGY", "fixed")
-TOP_K = 5
-RERANK_POOL = int(os.environ.get("PARALI_RERANK_POOL", "10"))  # candidates the reranker scores
-# Longest (question + passage) the reranker reads, in tokens. Without a cap one long passage pads
-# every pair in the batch to its length; 90% of passages are under 330 tokens.
-RERANK_MAX_TOKENS = int(os.environ.get("PARALI_RERANK_MAX_TOKENS", "320"))
-
-# Any OpenAI-compatible chat endpoint: Ollama (http://localhost:11434/v1), Groq, Gemini, llama.cpp.
-# With no LLM configured the assistant still works in extractive mode (quotes the sources).
+# Optional LLM for the bulletin writer: any OpenAI-compatible chat endpoint (Ollama, Groq, Gemini,
+# llama.cpp). Without one, the bulletin is written from a template.
 LLM_BASE_URL = os.environ.get("PARALI_LLM_BASE_URL", "")
 LLM_API_KEY = os.environ.get("PARALI_LLM_API_KEY", "")
 LLM_MODEL = os.environ.get("PARALI_LLM_MODEL", "")
 LLM_TIMEOUT = float(os.environ.get("PARALI_LLM_TIMEOUT", "120"))  # seconds; raise for slow local models
-# Below this reranker score the best passage is treated as "not relevant" and the assistant says it
-# could not find an answer. Tuned on the evaluation set's unanswerable questions (docs/RAG.md).
-MIN_RERANK_SCORE = float(os.environ.get("PARALI_MIN_RERANK_SCORE", "-0.8"))
-HELPLINE = "Kisan Call Centre 1800-180-1551"
-# The bulletin text comes from a template by default. Set PARALI_BULLETIN_LLM=1 to let the LLM
-# write it (recommended only with a strong model; see docs/AGENTS_AND_MCP.md for why).
+# Set PARALI_BULLETIN_LLM=1 to let the LLM write the bulletin (recommended only with a strong model;
+# see docs/AGENTS_AND_MCP.md for why).
 BULLETIN_LLM = os.environ.get("PARALI_BULLETIN_LLM", "0") == "1"
-USE_GRAPH = os.environ.get("PARALI_USE_GRAPH", "1") == "1"  # add knowledge-graph facts to answers
 
 # --- Phase 4: operations -------------------------------------------------------------------------
-OPS_DIR = DATA_DIR / "ops"  # MLflow store, traces, feedback (local, not committed)
+OPS_DIR = DATA_DIR / "ops"  # MLflow store (local, not committed)
 MLFLOW_URI = os.environ.get("PARALI_MLFLOW_URI", f"sqlite:///{(OPS_DIR / 'mlflow.db').as_posix()}")
 TRACKING = os.environ.get("PARALI_TRACKING", "0") == "1"  # log `python -m parali train` runs to MLflow
 FORECAST_MODEL_NAME = "parali-forecast"

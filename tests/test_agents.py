@@ -40,7 +40,6 @@ def test_mcp_server_exposes_tools():
         "get_fires",
         "district_summary",
         "daily_bulletin",
-        "search_schemes",
     } <= names
     assert "Sangrur" in str(result)
 
@@ -57,3 +56,12 @@ def test_bulletin_checks_reject_fluent_but_wrong_text():
     assert "raw cell IDs in text" in problems
     assert any("top district" in p for p in problems)
     assert bulletin.consistency_problems(b.en, b.hi, b.districts) == []  # the template passes
+
+
+def test_bulletin_rejects_numbers_the_facts_do_not_contain():
+    from parali.agents.bulletin import unsupported_numbers
+
+    facts = '[{"district": "Sangrur", "expected_fire_cells": 12.4, "high_risk_cells": 7}]'
+    assert unsupported_numbers("Sangrur: 12.4 fire cells expected, 7 at high risk", facts) == set()
+    assert unsupported_numbers("Sangrur: 40 fires expected", facts) == {"40"}
+    assert unsupported_numbers("संगरूर: ७ कोशिकाएँ", facts) == set()  # Hindi digits count too

@@ -407,20 +407,17 @@ $("date-range").addEventListener("pointerleave", () => {
 });
 
 // Tabs
+const TABS = ["risk", "bulletin"];
 function showTab(name) {
-  for (const t of ["risk", "bulletin", "ask"]) {
+  for (const t of TABS) {
     const on = t === name;
     $(`tab-${t}`).classList.toggle("active", on);
     $(`tab-${t}`).setAttribute("aria-selected", on);
     $(`pane-${t}`).hidden = !on;
   }
 }
-for (const t of ["risk", "bulletin", "ask"]) $(`tab-${t}`).addEventListener("click", () => showTab(t));
+for (const t of TABS) $(`tab-${t}`).addEventListener("click", () => showTab(t));
 
-// Example questions
-document.querySelectorAll("#examples .chip").forEach((c) =>
-  c.addEventListener("click", () => { $("ask-input").value = c.textContent; $("ask-form").requestSubmit(); })
-);
 $("show-fires").addEventListener("change", (e) => map.setLayoutProperty("fires", "visibility", e.target.checked ? "visible" : "none"));
 $("close-detail").addEventListener("click", () => {
   state.selected = null;
@@ -439,159 +436,4 @@ $("approve-form").addEventListener("submit", async (e) => {
     method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ official: name }),
   });
   if (res.ok) { state.bulletin = await res.json(); renderBulletin(); }
-});
-
-// Speak an answer with the browser's own text-to-speech (no server model, works offline on phones).
-function speak(text) {
-  if (!("speechSynthesis" in window)) return;
-  window.speechSynthesis.cancel();
-  const clean = text.replace(/\[\d+\]/g, "").replace(/\n+/g, ". ");
-  const u = new SpeechSynthesisUtterance(clean);
-  // choose the voice by the script most of the text is in (quoted sources may be English)
-  const deva = (clean.match(/[\u0900-\u097F]/g) || []).length;
-  const latin = (clean.match(/[A-Za-z]/g) || []).length;
-  u.lang = deva > latin ? "hi-IN" : "en-IN";
-  const voice = window.speechSynthesis.getVoices().find((v) => v.lang === u.lang);
-  if (voice) u.voice = voice;
-  window.speechSynthesis.speak(u);
-}
-
-// Voice input: record with MediaRecorder, transcribe on the server (Whisper), then ask.
-const rec = { recorder: null, chunks: [] };
-$("mic").addEventListener("click", async () => {
-  const btn = $("mic");
-  if (rec.recorder && rec.recorder.state === "recording") { rec.recorder.stop(); return; }
-  if (!navigator.mediaDevices?.getUserMedia) { $("mic-label").textContent = "No mic"; return; }
-  let stream;
-  try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
-  catch { $("mic-label").textContent = "Mic blocked"; return; }
-  rec.chunks = [];
-  rec.recorder = new MediaRecorder(stream);
-  rec.recorder.ondataavailable = (ev) => ev.data.size && rec.chunks.push(ev.data);
-  rec.recorder.onstop = async () => {
-    stream.getTracks().forEach((t) => t.stop());
-    btn.classList.remove("recording");
-    $("mic-label").textContent = "Listening\u2026";
-    btn.disabled = true;
-    try {
-      const blob = new Blob(rec.chunks, { type: rec.recorder.mimeType });
-      const res = await fetch("/api/transcribe", { method: "POST", body: blob, headers: { "Content-Type": blob.type || "application/octet-stream" } });
-      const t = await res.json();
-      if (!res.ok) { $("ask-answer").hidden = false; $("ask-answer").textContent = t.detail || "Could not understand the audio."; return; }
-      $("ask-input").value = t.text;
-      if (t.text.trim().length >= 3) { state.voiceAsk = true; $("ask-form").requestSubmit(); }
-    } finally {
-      btn.disabled = false;
-      $("mic-label").textContent = "Speak";
-    }
-  };
-  rec.recorder.start();
-  btn.classList.add("recording");
-  $("mic-label").textContent = "Stop";
-});
-
-// Thumbs up / down on an answer. Ratings go into the feedback loop (see docs/OPS.md).
-function feedbackRow(traceId) {
-  const row = document.createElement("div");
-  row.className = "feedback";
-  row.innerHTML = `<span>Was this useful?</span>
-    <button type="button" class="fb" data-r="1" aria-label="Useful">&#128077;</button>
-    <button type="button" class="fb" data-r="-1" aria-label="Not useful">&#128078;</button>`;
-  row.querySelectorAll(".fb").forEach((b) => b.addEventListener("click", async () => {
-    row.querySelectorAll(".fb").forEach((x) => (x.disabled = true));
-    try {
-      const res = await fetch("/api/feedback", {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ trace_id: traceId, rating: Number(b.dataset.r) }),
-      });
-      row.querySelector("span").textContent = res.ok ? "Thanks for the feedback." : "Could not save feedback.";
-    } catch { row.querySelector("span").textContent = "Could not save feedback."; }
-  }));
-  return row;
-}
-
-// While an answer is being prepared: a live timer, and on the first question an explanation of
-// the one-time setup (model download / loading), from /api/assistant/status.
-const fmtTime = (s) => (s < 60 ? `${s} s` : `${Math.floor(s / 60)} min ${String(s % 60).padStart(2, "0")} s`);
-const SETUP_NOTES = {
-  first_run: "First question on this computer: downloading the search models (about 1 GB, only once) and indexing " +
-    "the documents. This usually takes 3 to 10 minutes depending on your internet. You can keep using the map meanwhile.",
-  loading: "First question since the app started: loading the search models into memory (about 30 to 60 seconds).",
-};
-async function showProgress(box) {
-  let stage = "ready";
-  try { stage = (await getJSON("/api/assistant/status")).stage; } catch { /* status is optional */ }
-  const start = Date.now();
-  box.innerHTML = `<div class="progress" role="status" aria-live="polite">
-      <div class="progress-line"><span class="spinner" aria-hidden="true"></span>
-        <span>Searching the documents\u2026 <b class="elapsed">0 s</b></span></div>
-      <div class="progress-bar" aria-hidden="true"><i></i></div>
-      ${SETUP_NOTES[stage] ? `<p class="progress-note">${SETUP_NOTES[stage]}</p>` : ""}
-    </div>`;
-  const el = box.querySelector(".elapsed");
-  const timer = setInterval(() => { el.textContent = fmtTime(Math.round((Date.now() - start) / 1000)); }, 1000);
-  return () => { clearInterval(timer); return Math.max(1, Math.round((Date.now() - start) / 1000)); };
-}
-
-// Answer text -> one block per cited statement ("... [2]"), plus the knowledge-graph facts.
-function answerHtml(text) {
-  const [main, facts] = text.split(/\n\nRelated facts:\n/);
-  const lines = main.split("\n");
-  let intro = "";
-  if (lines.length > 1 && !/\[\d+\]/.test(lines[0])) intro = `<p class="answer-intro">${esc(lines.shift())}</p>`;
-  const body = lines.join(" ");
-  const parts = [...body.matchAll(/(.+?)\s*\[(\d+)\](?=\s|$)/g)];
-  let html = intro;
-  if (parts.length) {
-    html += `<ul class="quotes">${parts
-      .map((m) => `<li><span>${esc(m[1].trim())}</span><span class="cite-chip" title="Source ${m[2]}">${m[2]}</span></li>`)
-      .join("")}</ul>`;
-  } else {
-    html += `<p>${esc(body)}</p>`;
-  }
-  if (facts) {
-    html += `<p class="eyebrow cites-head">Related facts (reviewed knowledge graph)</p><ul class="facts">${facts
-      .split("\n").filter(Boolean).map((f) => `<li>${esc(f.replace(/^-\s*/, ""))}</li>`).join("")}</ul>`;
-  }
-  return html;
-}
-
-$("ask-form").addEventListener("submit", async (e) => {
-  e.preventDefault();
-  const q = $("ask-input").value.trim();
-  const box = $("ask-answer");
-  if (q.length < 3) return;
-  const btn = e.target.querySelector("button");
-  btn.disabled = true;
-  box.hidden = false;
-  const stopProgress = await showProgress(box);
-  try {
-    const res = await fetch("/api/ask", {
-      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ question: q }),
-    });
-    const a = await res.json();
-    const seconds = stopProgress();
-    if (!res.ok) { box.textContent = a.detail || "Something went wrong."; return; }
-    const cites = a.citations
-      .map((c) => `<li>[${c.n}] ${esc(c.title)}, page ${c.page}</li>`)
-      .join("");
-    const modes = { llm: "Written by the AI from the sources below.", extractive: "Quoted from the sources below (no AI model connected).", not_found: "" };
-    box.innerHTML = `${answerHtml(a.text)}${cites ? `<p class="eyebrow cites-head">Sources</p><ol class="cites">${cites}</ol>` : ""}<div class="mode">${modes[a.mode] || ""}${modes[a.mode] ? " · " : ""}Answered in ${fmtTime(seconds)}</div>`;
-    if ("speechSynthesis" in window) {
-      const listen = document.createElement("button");
-      listen.type = "button";
-      listen.className = "btn btn-ghost listen";
-      listen.textContent = a.language === "hi" ? "\u0938\u0941\u0928\u0947\u0902 (Listen)" : "Listen";
-      listen.addEventListener("click", () => speak(a.text));
-      box.appendChild(listen);
-      if (state.voiceAsk) speak(a.text);  // asked by voice -> answer by voice
-    }
-    state.voiceAsk = false;
-    if (a.trace_id) box.appendChild(feedbackRow(a.trace_id));
-  } catch {
-    stopProgress();
-    box.textContent = "Could not reach the assistant.";
-  } finally {
-    btn.disabled = false;
-  }
 });
