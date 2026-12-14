@@ -1,0 +1,5 @@
+[
+  {"name": "ADO Patti (example)", "district": "Tarn Taran", "lang": "pa", "telegram_chat_id": "123456789"},
+  {"name": "DC office Sangrur (example)", "district": "Sangrur", "lang": "en", "email": "dc-office@example.gov.in"},
+  {"name": "Nodal officer Kaithal (example)", "district": "Kaithal", "lang": "hi", "telegram_chat_id": "987654321", "email": "nodal@example.gov.in"}
+]

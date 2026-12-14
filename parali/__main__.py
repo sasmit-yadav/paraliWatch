@@ -88,6 +88,16 @@ def cmd_bulletin(args) -> None:
     logging.info("Saved to %s", bulletin.path_for(b.date))
 
 
+def cmd_notify(args) -> None:
+    import json
+    from datetime import date
+
+    from parali.ops import notify
+
+    d = date.fromisoformat(args.date) if args.date else None
+    print(json.dumps(notify.send_daily(d, dry_run=args.dry_run), indent=2, ensure_ascii=False))
+
+
 def cmd_mcp(args) -> None:
     from parali.agents.mcp_server import main as run_mcp
 
@@ -113,6 +123,9 @@ def main() -> None:
     p_bul = sub.add_parser("bulletin", help="write the district bulletin for a date")
     p_bul.add_argument("date")
     sub.add_parser("mcp", help="run the MCP server over stdio")
+    p_not = sub.add_parser("notify", help="send each subscriber their district bulletin (Telegram, email)")
+    p_not.add_argument("--date", help="YYYY-MM-DD (default: the latest day)")
+    p_not.add_argument("--dry-run", action="store_true", help="print the messages instead of sending")
     sub.add_parser("live", help="rebuild the live season from today's satellite data (needs FIRMS_MAP_KEY)")
     sub.add_parser("smoke", help="train and evaluate the Delhi smoke model, export the replay season")
     p_unr = sub.add_parser("unreported", help="possible unreported burns: fetch Sentinel-2 images or train")
@@ -136,6 +149,8 @@ def main() -> None:
         cmd_bulletin(args)
     elif args.command == "mcp":
         cmd_mcp(args)
+    elif args.command == "notify":
+        cmd_notify(args)
     elif args.command == "live":
         cmd_live(args)
     elif args.command == "smoke":

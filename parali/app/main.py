@@ -59,7 +59,10 @@ def _live_updates() -> None:
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
+    from parali.ops import notify
+
     _live_updates()
+    notify.start_scheduler()  # only with PARALI_NOTIFY_AT set
     yield
 
 
