@@ -25,14 +25,14 @@
 - [x] Live weather cache: past days are not refetched on every rebuild
 - [x] Browser smoke test (Playwright) in CI
 - [ ] Wire field reports into evaluation (precision of unreported burns, district hit rates)
-- [ ] Push delivery: a daily message per district (email or Telegram, then WhatsApp Business)
-- [ ] Hindi and Punjabi place names (needs an LGD name table in those scripts)
+- [x] Push delivery: daily message per district by Telegram and email (`parali/ops/notify.py`); WhatsApp Business still open (needs a Meta business account)
+- [ ] Hindi and Punjabi place names: checked the LGD web service; local-script village names are almost all empty for Punjab and Haryana (3 of ~770 in a sample)
 
 ## Model follow-ups from the review
 
-- [ ] Harvest progress as a feature (Sentinel-2 harvested vs standing paddy): likely the largest gain
-- [ ] NOAA-20 / NOAA-21 VIIRS detections (retrain: they change the fire counts)
-- [ ] Wheat season (April-May) with the same pipeline
+- [ ] Harvest progress as a feature (Sentinel-2 harvested vs standing paddy): likely the largest gain. Sentinel-2 is reachable; a full-region, multi-season pull is a multi-hour job. Plan: COG overviews (~160 m) of B04/B08/B12 per H3 cell every 5 days, 2024-2025 first
+- [x] NOAA-20 experiment ([results](../eval/satellites/RESULTS.md)): PR-AUC 0.266 -> 0.280 on 2025 for the same target, day-bootstrap 95% CI +0.010 to +0.018. Not yet in production: live mode needs the NOAA-20 NRT feed. NOAA-21 has no yearly archive yet
+- [x] Wheat season experiment ([results](../eval/wheat/RESULTS.md)): 2025 wheat-season detections were 3.4x the paddy season's; wheat model PR-AUC 0.527, paddy model as-is 0.530, best rule 0.461. Model saved in `models/wheat/`; dashboard support still open
 
 ## Phase 1 follow-ups
 

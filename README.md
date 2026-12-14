@@ -33,6 +33,12 @@ the 2025 table; see [Live mode](docs/LIVE.md). Full results: [`eval/RESULTS.md`]
 How the model was chosen (7 model families, bootstrap tests, ablation):
 [`docs/MODEL_SELECTION.md`](docs/MODEL_SELECTION.md).
 
+**Second satellite and second season (experiments):** adding NOAA-20 detections lifts the 2025
+PR-AUC from 0.266 to 0.280 for the same target ([results](eval/satellites/RESULTS.md)). For the
+wheat-residue season (1 Apr - 31 May), where 2025 saw 3.4x as many detected fires as the paddy
+season, a wheat model scores 0.527 against 0.461 for the best simple rule, and the paddy model
+transfers as it is (0.530) ([results](eval/wheat/RESULTS.md)).
+
 **Smoke reaching Delhi (2025 test):** weather plus upwind fires predicts Delhi's daily PM2.5 with
 an average error of 32.6 µg/m³ (weather alone 33.2, season average 34.7; smoky weeks 46.7 vs
 49.5). Crop fires added an estimated **7-13%** of Delhi's PM2.5 over the season and **10-21%** in
@@ -94,6 +100,9 @@ Other commands:
 
 ```bash
 uv run python -m parali bulletin 2025-11-07
+uv run python -m parali notify --dry-run                # daily district bulletins by Telegram / email
+uv run python -m parali.forecast.satellites            # NOAA-20 experiment (downloads ~340 MB)
+uv run python -m parali.forecast.wheat                 # wheat-season model (downloads ~330 MB)
 uv run python -m parali mcp                            # MCP server over stdio
 uv run python -m parali smoke                          # train + evaluate the Delhi smoke model
 uv run python -m parali unreported fetch --year 2025   # Sentinel-2 images of the study areas (~25 min)
@@ -135,7 +144,7 @@ bash deploy/huggingface/deploy.sh <hf-user>/<space>   # public demo (see docs/OP
 uv run python -m parali data    # downloads ~330 MB of FIRMS archives, boundaries, weather (~5 min)
 uv run python -m parali train   # trains, evaluates, writes eval/ and data/demo/ (~2 min)
 uv run python -m parali.pipeline.places   # village/block/tehsil names per area -> data/demo/places.parquet
-uv run pytest                   # 54 tests (model tests skip unless the optional groups are installed)
+uv run pytest                   # 57 tests (model tests skip unless the optional groups are installed)
 ```
 
 ## How it works

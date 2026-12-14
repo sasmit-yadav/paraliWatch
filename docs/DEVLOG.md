@@ -3,6 +3,25 @@
 Decisions and findings, newest first. Each entry says what changed and why.
 
 
+
+## Second satellite, second season, daily push
+
+- **NOAA-20.** Its yearly FIRMS archive is published as `viirs-jpss1`. With S-NPP + NOAA-20
+  detections as features and the same S-NPP target, the 2025 PR-AUC goes from 0.266 to 0.280
+  (resampling days: +0.010 to +0.018, positive in every resample); fires caught in the top 10%
+  from 36.8% to 38.5%. The production model is unchanged for now: live mode would also need the
+  NOAA-20 NRT feed, and the live season would have to be rebuilt with a FIRMS key.
+- **Wheat season.** S-NPP detections in 1 Apr - 31 May stayed at 13-19k a year while paddy-season
+  detections fell from 84k (2021) to 5k (2025): in 2025 the wheat season had 3.4x the paddy
+  season's fires. Same features and settings: the wheat model scores PR-AUC 0.527 on 2025, the
+  paddy model applied as it is 0.530, the best rule 0.461. Weather came from NASA POWER because
+  the Open-Meteo archive refused requests from the build machine.
+- **Village names in Hindi and Punjabi.** The LGD web service answers, but local-script village
+  names are empty for almost all Punjab and Haryana villages, so names stay in Latin script.
+- **Daily push.** `parali notify` sends each subscriber their district's bulletin (their language,
+  the five riskiest areas with map links, a dashboard link) by Telegram and email. Only approved
+  bulletins go out unless PARALI_NOTIFY_DRAFTS=1.
+
 ## District-first dashboard (after an outside product review)
 
 The review's verdict: a strong model inside a dashboard built for ML reviewers. An officer could

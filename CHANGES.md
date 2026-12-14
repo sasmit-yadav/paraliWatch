@@ -81,11 +81,24 @@ research layers are off). The MCP `daily_bulletin` tool takes a district too.
 - Removed from the shared archive (not from git): `.env`, `_to_delete/`, caches, `data/index`
   (old assistant index), `data/ops/feedback.db`.
 
+## Second round: the open items
+
+| Item | Result |
+| --- | --- |
+| NOAA-20 detections | Downloaded 2019-2025 archives (FIRMS `viirs-jpss1`). Same target, unseen 2025: PR-AUC 0.266 → 0.280, top-10% capture 36.8% → 38.5%, day-bootstrap 95% CI +0.010 to +0.018. Experiment only; production unchanged (live needs the NOAA-20 NRT feed). `eval/satellites/RESULTS.md` |
+| Wheat season (1 Apr - 31 May) | Wheat model trained (2020-23), validated 2024, tested 2025: PR-AUC 0.527 vs 0.461 for the best rule; the paddy model transfers as it is (0.530). In 2025, wheat-season detections were 3.4x the paddy season's. Model in `models/wheat/`. `eval/wheat/RESULTS.md` |
+| Daily push | `python -m parali notify` (and `PARALI_NOTIFY_AT` inside the dashboard): Telegram and email per subscriber, district bulletin in their language with the 5 riskiest areas and map links. Approved bulletins only by default. Needs your bot token or SMTP login |
+| Hindi/Punjabi village names | Not possible from public data: the LGD web service has local names for almost no Punjab or Haryana villages |
+| Harvest progress (Sentinel-2) | Not done: reachable, but a multi-hour full-region pull. Plan in `docs/ROADMAP.md` |
+
+Tests: 57 (52 run by default).
+
 ## Not done here (needs new data or real users)
 
-- Harvest progress as a model feature (Sentinel-2), extra satellites (NOAA-20/21, retrain), and the
-  wheat season.
-- Push delivery of the bulletin (email, Telegram, WhatsApp Business).
-- Hindi and Punjabi spellings of village names (the source data is Latin script only).
+- Harvest progress as a model feature (Sentinel-2): a multi-hour data pull on a proper machine.
+- Switching production to S-NPP + NOAA-20 and serving the wheat season in the dashboard: both need
+  a live rebuild with your FIRMS key.
+- WhatsApp Business delivery (needs a Meta business account and an approved template).
+- Hindi and Punjabi spellings of village names (no public source has them).
 - Using field reports in evaluation: the storage and form are in place; the reports themselves
   must come from field teams.
