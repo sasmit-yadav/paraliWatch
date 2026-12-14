@@ -104,6 +104,7 @@ uv run python -m parali bulletin 2025-11-07
 uv run python -m parali notify --dry-run                # daily district bulletins by Telegram / email
 uv run python -m parali.forecast.satellites            # NOAA-20 experiment (downloads ~340 MB)
 uv run python -m parali.forecast.wheat                 # wheat-season model (downloads ~330 MB)
+uv run python -m parali.forecast.challengers           # LambdaRank, CatBoost, random forest vs LightGBM
 uv run python -m parali mcp                            # MCP server over stdio
 uv run python -m parali smoke                          # train + evaluate the Delhi smoke model
 uv run python -m parali unreported fetch --year 2025   # Sentinel-2 images of the study areas (~25 min)
@@ -145,7 +146,7 @@ bash deploy/huggingface/deploy.sh <hf-user>/<space>   # public demo (see docs/OP
 uv run python -m parali data    # downloads ~330 MB of FIRMS archives, boundaries, weather (~5 min)
 uv run python -m parali train   # trains, evaluates, writes eval/ and data/demo/ (~2 min)
 uv run python -m parali.pipeline.places   # village/block/tehsil names per area -> data/demo/places.parquet
-uv run pytest                   # 57 tests (model tests skip unless the optional groups are installed)
+uv run pytest                   # 60 tests (model tests skip unless the optional groups are installed)
 ```
 
 ## How it works

@@ -28,20 +28,26 @@ NASA FIRMS NRT (live) ──────────────> parali/live �
 | `parali/pipeline/firms.py` | FIRMS archive (past seasons) and area API (live), cleaning rules |
 | `parali/pipeline/weather.py` | Open-Meteo ERA5 daily weather per 0.5 degree point |
 | `parali/pipeline/build.py` | Runs the steps above, caching each output |
+| `parali/pipeline/places.py` | Village, block and tehsil names per cell from Census/LGD village boundaries -> `data/demo/places.parquet` |
 | `parali/forecast/features.py` | Cell x day feature table; leak-free by construction (tested) |
 | `parali/forecast/train.py` | LightGBM training, class-weight trial, calibration, SHAP reasons |
 | `parali/forecast/compare.py` | Model-family comparison, bootstrap tests, ablation |
 | `parali/forecast/metrics.py` | PR-AUC, fire capture @10%, reliability tables |
 | `parali/forecast/report.py` | Writes `eval/RESULTS.md` and `eval/metrics.json` |
 | `parali/forecast/export.py` | Writes the demo files the dashboard reads |
-| `parali/live.py` | Live mode: this season's fires (FIRMS near-real-time) and weather (Open-Meteo forecast) -> same features -> saved model -> `data/live/`, scored as outcomes arrive |
+| `parali/forecast/satellites.py` | S-NPP vs S-NPP + NOAA-20 comparison; `--save` trains the two-satellite live model (`models/noaa20/`) |
+| `parali/forecast/wheat.py` | Wheat-residue season (1 Apr - 31 May) model with NASA POWER weather (`models/wheat/`) |
+| `parali/forecast/challengers.py` | LambdaRank, CatBoost and random forest against production LightGBM |
+| `parali/live.py` | Live mode: this season's fires (FIRMS near-real-time, S-NPP or S-NPP + NOAA-20) and weather (Open-Meteo forecast) -> same features -> saved model -> `data/live/`, scored as outcomes arrive |
 | `parali/app/seasons.py` | Which season to serve: the live one (rebuilt in the background) or the 2025 replay |
-| `parali/app/` | FastAPI API, plain-language explanations, MapLibre dashboard (map, Delhi air, bulletin) |
+| `parali/app/` | FastAPI API; risk levels, district view, track record, place names (`store.py`); reasons in EN/HI/PA (`explain.py`); the district-first dashboard (`static/`: ES modules, self-hosted MapLibre and fonts) |
 | `parali/smoke/` | Delhi PM2.5 from weather + wind-weighted upwind fires; fires' share; live outlook ([Smoke](SMOKE.md)) |
 | `parali/detect/hidden.py` | Sentinel-2 study areas, change features, positive-unlabeled model, possible unreported burns ([Unreported burns](HIDDEN_FIRES.md)) |
 | `parali/agents/llm.py` | Minimal client for any OpenAI-compatible chat endpoint (optional bulletin writer) |
-| `parali/agents/bulletin.py` | LangGraph monitor -> analyst -> writer bulletin with approval |
-| `parali/agents/mcp_server.py` | MCP server exposing 7 tools |
+| `parali/agents/bulletin.py` | LangGraph monitor -> analyst -> writer bulletin, regional or per district, EN/HI/PA, with number and script checks and approval |
+| `parali/agents/mcp_server.py` | MCP server exposing 8 tools |
+| `parali/ops/field.py` | Field reports ("what the team found") in SQLite |
+| `parali/ops/notify.py` | Daily district bulletins by Telegram and email; in-app scheduler |
 | `parali/forecast/foundation.py` | Chronos-Bolt zero-shot comparison |
 | `parali/detect/` | Sentinel-2 access, Prithvi-EO-2.0 and U-Net burn-scar models, training, bootstrap comparison, Punjab check |
 | `parali/ops/tracking.py` | MLflow tracking, model registry, champion/challenger rule |
@@ -52,19 +58,24 @@ NASA FIRMS NRT (live) ──────────────> parali/live �
 
 | Endpoint | Returns |
 | --- | --- |
-| `GET /api/meta?season=` | Mode (`live` or `replay`), available seasons, dates, default date, headline metrics; in live mode also when the data was built and how recent it is |
+| `GET /api/meta?season=` | Mode (`live` or `replay`), available seasons, dates, default date, headline metrics, data freshness, whether approval and research layers are on, risk levels, basemap |
 | `GET /api/live/status` | Background live rebuild: `off`, `updating`, `ok` or `error` |
 | `GET /api/risk?date=&min_prob=` | GeoJSON hexagons with calibrated probability and daily rank |
 | `GET /api/fires?date=&days=` | GeoJSON fire points |
-| `GET /api/top?date=&n=` | Highest-risk cells that day |
+| `GET /api/top?date=&n=&district=` | Highest-risk areas that day, region-wide or in one district, with level, block, tehsil and villages |
+| `GET /api/district-list` | Districts with state and bounding box (the picker) |
+| `GET /api/district-today?district=&date=` | High/medium/low area counts, expected fire areas, fires in the last 3 days and trend; region-wide without `district` |
+| `GET /api/track-record?district=&date=&days=` | Of the areas flagged in the last days with known outcomes, how many burned |
+| `GET /api/villages?district=` | Village points with names |
 | `GET /api/season` | Per-day totals for the season: fires detected, expected fire cells, high-risk cells (timeline) |
-| `GET /api/cell/{cell}?date=` | Probability, rank, top 3 reasons in plain language, 14-day history, what happened next |
+| `GET /api/cell/{cell}?date=` | Probability, level, rank, block, tehsil, villages with coordinates, top 3 reasons (EN/HI/PA), 14-day history, what happened next |
 | `GET /api/district-summary?date=` | Expected fire cells and high-risk cells per district |
 | `GET /api/districts` | District boundaries |
 | `GET /api/smoke?date=` | Delhi PM2.5 that day (measured and modelled), fires' share low-high, source districts, next 3 days, the season series |
 | `GET /api/unreported?date=` | Possible unreported burns: each study area's latest Sentinel-2 window before the date, top 40 places per area, counts, study-area boxes |
-| `GET /api/bulletin?date=` | Agent-written district bulletin (EN + HI), created as a draft |
-| `POST /api/bulletin/approve?date=` | Record an official's approval |
+| `GET /api/bulletin?date=&district=` | Agent-written bulletin (EN, HI, PA), regional or for one district, created as a draft; flags data changed since approval |
+| `POST /api/bulletin/approve?date=&district=` | Record an official's approval (header `X-Approve-Token`) |
+| `POST /api/field-report` / `GET /api/field-report?district=` | Store what a team found in an area / counts per district |
 | `GET /docs` | Interactive API documentation (generated by FastAPI) |
 
 Every data endpoint (risk, fires, top, season, cell, district summary, bulletin, approve) also

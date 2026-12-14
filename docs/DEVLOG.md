@@ -4,6 +4,21 @@ Decisions and findings, newest first. Each entry says what changed and why.
 
 
 
+
+## Model benchmark, two satellites live, user guide
+
+- **Benchmark.** LambdaRank, CatBoost and random forest, each on one and two satellites, chosen on
+  2024. LightGBM on two satellites wins validation (0.374) and scores 0.280 on 2025; CatBoost and
+  random forest land within 0.004 on 2025. LambdaRank ranks within a day, so pooled PR-AUC does
+  not apply; on fires caught in the top 10% it trails (35.1% vs 36.8%). The lesson: the second
+  satellite moved the score by +0.014; swapping algorithms moved it by noise.
+- **Two satellites in live mode.** `PARALI_SATELLITES=snpp,noaa20` pulls `VIIRS_NOAA20_NRT` too
+  and scores with `models/noaa20/` (trained on both, isotonic-calibrated on 2024; 2025 PR-AUC
+  0.414 vs its rule 0.340). Smoke and unreported burns keep S-NPP. An offline end-to-end test runs
+  the full rebuild on 2025 data in both modes.
+- **User guide** (`docs/USER_GUIDE.md`) for officials and administrators, and `docs/README.md` as
+  the index of every document.
+
 ## Second satellite, second season, daily push
 
 - **NOAA-20.** Its yearly FIRMS archive is published as `viirs-jpss1`. With S-NPP + NOAA-20

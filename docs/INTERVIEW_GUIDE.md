@@ -56,6 +56,12 @@ Say it in this order. Each step has one decision worth defending.
 | Fires detected per season | 84,206 (2021) -> 5,215 (2025) |
 | Night share of detections | 0.2% (2021) -> 8.1% (2025) |
 | Live 2026 so far (31 scored days to 22 Oct) | PR-AUC 0.227 vs best rule 0.144; capture@10% 72.6% vs 54.7% |
+| Adding NOAA-20 detections (2025, same target) | PR-AUC 0.266 -> 0.280; day-bootstrap 95% CI +0.010 to +0.018 |
+| Wheat season 2025 (1 Apr - 31 May) | 17,636 detections, 3.4x the paddy season's 5,215 |
+| Wheat model on 2025 | PR-AUC 0.527 vs best rule 0.461; paddy model as it is 0.530 |
+| Track record, Tarn Taran, week to 22 Oct 2026 | 50 of 70 flagged areas had a fire within 3 days |
+| High-risk areas (35%+), live 2026 | 46% had a fire within 3 days (calibration holds on live data) |
+| Village names joined to the grid | 19,363 villages in 2,448 of 2,455 cells |
 
 ## 4. The decisions interviewers probe, with answers
 
@@ -370,6 +376,45 @@ API limits (FIRMS allows 5 days per request: windowed fetches, caching of settle
 outages (keep serving the last good build and expose the error), and caches (build-versioned
 URLs so browsers never show an old forecast as new). The key is a secret in `.env` or a Space
 secret, never in git.
+
+## 9c. December 2026: from a model to a product
+
+Four stories, each with the skill it shows. Tell them as problem -> what I did -> number.
+
+1. **Product judgement.** An outside review found the dashboard was built for ML reviewers: the
+   header showed PR-AUC to district officers, and the "highest risk" list read "Tarn Taran,
+   Punjab" seven times with no way to tell where to go. I rebuilt it around one question, *where
+   should I act today in my district?*: a district picker, today's numbers, areas named by block
+   and villages (19,363 villages joined to the H3 grid), plain risk levels that match the legend,
+   a track record ("50 of 70 flagged areas burned"), Copy for WhatsApp, CSV and print, the whole
+   interface in English, Hindi and Punjabi, and a phone layout.
+2. **Safety and trust.** Anyone could approve an official bulletin under any name: approval now
+   needs a shared code. The invented-number check read only the English bulletin: it now reads
+   all three languages, with a test. A failed satellite refresh was invisible: there is a
+   freshness banner. The "possible unreported burns" layer could get farmers blamed for ploughed
+   fields: it is behind a research toggle, off on public servers.
+3. **A controlled experiment.** "Does a second satellite help?" NOAA-20 passes ~50 minutes after
+   S-NPP. Same target, same settings, only the input data changes: PR-AUC 0.266 -> 0.280, and a
+   paired bootstrap over test days keeps the gain between +0.010 and +0.018. I did not ship it to
+   production at once: live mode needs the NOAA-20 feed and a rebuilt live season. *Knowing when
+   not to ship* is the point of this story.
+4. **A finding about the world.** Extending the pipeline to the wheat season showed that in 2025
+   satellites saw 3.4x as many fires in April-May as in the paddy season everyone talks about.
+   The paddy model transfers as it is (PR-AUC 0.530 vs best rule 0.461). Careful phrasing: these
+   are satellite-detected fires, and a shift of burning to times the satellite does not pass over
+   can explain part of the paddy fall.
+
+**MCP, in one sentence:** the same forecast powers three interfaces: a REST API for the
+dashboard, Telegram and email for officers, and an MCP server so any AI assistant can use it as a
+tool ("which villages in Sangrur should teams visit tomorrow?").
+
+**"Is anyone using it?"** Say it straight: not yet. It is built so a district could use it on day
+one, and the field-report button is how real use would be measured. Never overclaim this.
+
+**Model choice, asked again:** 7 families, a foundation model, an ensemble, and in December
+LambdaRank, CatBoost and random forest on one and two satellites
+([challengers](../eval/challengers/RESULTS.md)). The gains came from data (the second satellite),
+not from swapping algorithms.
 
 ## 10. Questions to ask back
 

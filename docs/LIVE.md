@@ -139,6 +139,26 @@ In the browser:
 
 Both are optional: if a source is down, the fire forecast still updates.
 
+## 4c. Two satellites (S-NPP + NOAA-20)
+
+NOAA-20 carries the same VIIRS sensor as S-NPP and passes about 50 minutes later, so it sees fires
+lit after S-NPP's pass. On the unseen 2025 season, adding its detections lifted PR-AUC from 0.266
+to 0.280 for the same target (day-bootstrap 95% interval +0.010 to +0.018;
+[results](../eval/satellites/RESULTS.md)).
+
+To use both in live mode:
+
+1. `python -m parali.forecast.satellites --save` once: downloads the NOAA-20 yearly archives
+   (FIRMS `viirs-jpss1`, ~340 MB) and trains `models/noaa20/` on both satellites (features and
+   target). 2025: PR-AUC 0.414 against 0.340 for its best simple rule.
+2. `PARALI_SATELLITES=snpp,noaa20` in `.env`, then `python -m parali live`.
+
+Each rebuild then also pulls `VIIRS_NOAA20_NRT`, counts fires seen by either satellite (features,
+map dots, outcomes), and scores with the two-satellite model. Smoke and unreported burns keep
+S-NPP, which they were trained on. `meta.json` records `satellites`. Tested end to end offline in
+`tests/test_live_satellites.py`. The default stays `snpp` until a live season has been rebuilt
+with both.
+
 ## 5. Limits
 
 - **Satellite timing.** VIIRS passes over Punjab around 1:30 pm and 1:30 am. Fires lit and put out

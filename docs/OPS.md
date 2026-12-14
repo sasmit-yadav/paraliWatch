@@ -118,6 +118,25 @@ project's feedback loop now, with real outcomes instead of ratings.
 
 ---
 
+## 4. Field reports, access control and the daily push (December 2026)
+
+- **Field reports** (`parali/ops/field.py`, `POST /api/field-report`): after a visit, a team
+  records what it found in an area: burning, already burned, harvested, ploughed, standing crop,
+  nothing. This is the feedback loop the project lacked: real labels for the unreported-burns
+  model (burned vs ploughed) and evidence of use. SQLite at `data/ops/field_reports.db`.
+  `PARALI_FIELD_TOKEN` restricts who can report.
+- **Access control.** Approving a bulletin needs `PARALI_APPROVE_TOKEN`; without it approval is
+  switched off. `PARALI_RESEARCH_LAYERS=0` hides possible unreported burns (the Hugging Face deploy
+  sets it), because ploughed fields look like burns and the layer could be read as accusations.
+- **Data freshness.** `/api/meta` reports how old the live data is and whether the last refresh
+  failed; the dashboard shows a banner. Previously a failed refresh was invisible to users.
+- **Daily push** (`parali/ops/notify.py`): Telegram and email per subscriber; approved bulletins
+  only unless `PARALI_NOTIFY_DRAFTS=1`. Configuration in the [user guide](USER_GUIDE.md).
+- **Browser test in CI.** `tests/test_dashboard_e2e.py` (Playwright) loads the dashboard, picks a
+  district, opens an area, switches to Punjabi and reloads from the URL; a second CI job runs it.
+
+---
+
 ## 5. Docker
 
 `docker compose up` builds and runs the app on port 8000.

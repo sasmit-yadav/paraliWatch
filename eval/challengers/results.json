@@ -1,0 +1,105 @@
+{
+ "table": [
+  {
+   "data": "S-NPP",
+   "model": "lightgbm",
+   "label": "LightGBM (production settings)",
+   "valid_pr_auc": 0.3506807222446401,
+   "valid_capture10": 0.4328334629535675,
+   "test_pr_auc": 0.266194152720007,
+   "test_capture10": 0.36759230494499207,
+   "test_precision10": 0.1618084473527662,
+   "seconds": 23.0
+  },
+  {
+   "data": "S-NPP",
+   "model": "lambdarank",
+   "label": "LightGBM LambdaRank (ranks areas within each day)",
+   "valid_pr_auc": 0.30413089596271803,
+   "valid_capture10": 0.4284135699272156,
+   "test_pr_auc": 0.1451093471589035,
+   "test_capture10": 0.35106173157691956,
+   "test_precision10": 0.15372793971842158,
+   "seconds": 403.6
+  },
+  {
+   "data": "S-NPP",
+   "model": "catboost",
+   "label": "CatBoost (depth 6, class weight)",
+   "valid_pr_auc": 0.34279752896823856,
+   "valid_capture10": 0.4227624237537384,
+   "test_pr_auc": 0.26878423982533356,
+   "test_capture10": 0.36726561188697815,
+   "test_precision10": 0.16255205234979178,
+   "seconds": 40.7
+  },
+  {
+   "data": "S-NPP",
+   "model": "random_forest",
+   "label": "Random forest (200 trees, depth 14, balanced)",
+   "valid_pr_auc": 0.338470466018085,
+   "valid_capture10": 0.4332123100757599,
+   "test_pr_auc": 0.2692247597072171,
+   "test_capture10": 0.3726886510848999,
+   "test_precision10": 0.16339480467975412,
+   "seconds": 132.9
+  },
+  {
+   "data": "S-NPP + NOAA-20",
+   "model": "lightgbm",
+   "label": "LightGBM (production settings)",
+   "valid_pr_auc": 0.3743542677103523,
+   "valid_capture10": 0.4504183232784271,
+   "test_pr_auc": 0.2800469723523219,
+   "test_capture10": 0.38516825437545776,
+   "test_precision10": 0.17003767598651595,
+   "seconds": 22.7
+  },
+  {
+   "data": "S-NPP + NOAA-20",
+   "model": "lambdarank",
+   "label": "LightGBM LambdaRank (ranks areas within each day)",
+   "valid_pr_auc": 0.32667969562300175,
+   "valid_capture10": 0.44713497161865234,
+   "test_pr_auc": 0.15460570099479984,
+   "test_capture10": 0.36693891882896423,
+   "test_precision10": 0.16284949434860202,
+   "seconds": 400.3
+  },
+  {
+   "data": "S-NPP + NOAA-20",
+   "model": "catboost",
+   "label": "CatBoost (depth 6, class weight)",
+   "valid_pr_auc": 0.36769253425525733,
+   "valid_capture10": 0.4479873776435852,
+   "test_pr_auc": 0.284079890046138,
+   "test_capture10": 0.38823914527893066,
+   "test_precision10": 0.17122744398175688,
+   "seconds": 39.7
+  },
+  {
+   "data": "S-NPP + NOAA-20",
+   "model": "random_forest",
+   "label": "Random forest (200 trees, depth 14, balanced)",
+   "valid_pr_auc": 0.365491401217906,
+   "valid_capture10": 0.4503551721572876,
+   "test_pr_auc": 0.2836573280883838,
+   "test_capture10": 0.39242076873779297,
+   "test_precision10": 0.1728138013087448,
+   "seconds": 135.3
+  }
+ ],
+ "picked_on_validation": {
+  "data": "S-NPP + NOAA-20",
+  "model": "lightgbm"
+ },
+ "bootstrap_vs_production": {
+  "mean": 0.013698841769875321,
+  "ci95": [
+   0.009605938418289793,
+   0.0180202230312446
+  ],
+  "share_positive": 1.0,
+  "resamples": 1000
+ }
+}

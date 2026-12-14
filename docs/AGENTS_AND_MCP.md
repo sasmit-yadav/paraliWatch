@@ -40,7 +40,29 @@ Design choices:
 
 Run it: `python -m parali bulletin 2025-11-07`, or `GET /api/bulletin?date=2025-11-07`.
 
+## District bulletins, Punjabi and the checks (December 2026)
+
+- **One bulletin per district** (`?district=`): the analyst keeps that district's 5 riskiest
+  areas, and the writer names their blocks and largest villages ("Khadur Sahib block (Khadur Sahib,
+  Bharowal)"). The regional bulletin (top 5 districts) is unchanged.
+- **Punjabi** (Gurmukhi) alongside English and Hindi, in the template and the LLM path.
+- **Checks on every language.** The invented-number check used to read only the English text; it
+  now reads all three. The script check (mostly Devanagari / Gurmukhi) ignores place names, which
+  are in Latin script in every language. A test feeds an LLM answer whose Hindi invents a number
+  and expects the template to be used instead.
+- **Approval needs a shared code** (`PARALI_APPROVE_TOKEN`, header `X-Approve-Token`); without it
+  set, approval is off. Approved bulletins are flagged when newer data arrives.
+- **Daily push** (`parali/ops/notify.py`): each subscriber gets their district's approved bulletin
+  in their language with the 5 riskiest areas and map links, by Telegram or email, from
+  `python -m parali notify` or every day at `PARALI_NOTIFY_AT`. See the [user guide](USER_GUIDE.md).
+
 ## MCP server
+
+**In plain words:** MCP is a standard way to give an AI assistant tools, like USB for AI. Without
+it, an assistant asked "where is fire risk highest in Sangrur tomorrow?" can only guess; with this
+server connected, it calls the forecast and answers from the model's real numbers. Officers who
+will never learn a dashboard can ask in Hindi or Punjabi; an assistant with email or calendar tools
+can combine them ("email the Sangrur DC today's high-risk villages").
 
 The [Model Context Protocol](https://modelcontextprotocol.io) lets AI assistants call external
 tools. `parali/agents/mcp_server.py` exposes Parali Watch as eight tools, so an assistant can answer
@@ -54,7 +76,7 @@ using live project data instead of guessing.
 | `explain_cell(cell, date)` | Top 3 reasons, 14-day history, what happened next |
 | `get_fires(date, days, district)` | Detected fire points |
 | `district_summary(date)` | Expected fire cells and high-risk cells per district |
-| `daily_bulletin(date)` | The agent-written bulletin (EN + HI) |
+| `daily_bulletin(date, district)` | The agent-written bulletin (EN, HI, PA), regional or for one district |
 | `delhi_smoke(date)` | Delhi PM2.5 (measured and modelled), crop fires' share as a low-high range, source districts, next 3 days |
 | `unreported_burns(date)` | Possible unreported burns from Sentinel-2 in the study areas (places to check, not confirmed fires) |
 
@@ -72,6 +94,23 @@ IDE assistant):
   }
 }
 ```
+
+On Windows with Claude Desktop (Settings -> Developer -> Edit Config), `--directory` is the
+simplest form:
+
+```json
+{
+  "mcpServers": {
+    "parali-watch": {
+      "command": "uv",
+      "args": ["--directory", "C:\\path\\to\\ParaliWatch", "run", "python", "-m", "parali", "mcp"]
+    }
+  }
+}
+```
+
+Questions to try: "Which 5 districts should officers focus on today, and why?", "Give me today's
+Sangrur bulletin in Punjabi", "How much of Delhi's PM2.5 came from crop fires on 5 November?".
 
 Built on the official MCP Python SDK (v2, `MCPServer`). `tests/test_agents.py` lists the tools
 and calls `get_risk` in-process.

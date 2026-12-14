@@ -34,6 +34,10 @@
 - [x] NOAA-20 experiment ([results](../eval/satellites/RESULTS.md)): PR-AUC 0.266 -> 0.280 on 2025 for the same target, day-bootstrap 95% CI +0.010 to +0.018. Not yet in production: live mode needs the NOAA-20 NRT feed. NOAA-21 has no yearly archive yet
 - [x] Wheat season experiment ([results](../eval/wheat/RESULTS.md)): 2025 wheat-season detections were 3.4x the paddy season's; wheat model PR-AUC 0.527, paddy model as-is 0.530, best rule 0.461. Model saved in `models/wheat/`; dashboard support still open
 
+- [x] Benchmark of LambdaRank, CatBoost and random forest on one and two satellites ([results](../eval/challengers/RESULTS.md)): LightGBM on two satellites chosen on 2024
+- [x] Live mode can use S-NPP + NOAA-20 (`PARALI_SATELLITES=snpp,noaa20`); switch on after a live rebuild with a FIRMS key
+- [ ] Serve the wheat season in the dashboard (the model is in `models/wheat/`)
+
 ## Phase 1 follow-ups
 
 - [x] Live mode: pull today's fires with a FIRMS key and forecast the current season ([Live mode](LIVE.md))

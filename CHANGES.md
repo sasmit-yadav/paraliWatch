@@ -91,7 +91,11 @@ research layers are off). The MCP `daily_bulletin` tool takes a district too.
 | Hindi/Punjabi village names | Not possible from public data: the LGD web service has local names for almost no Punjab or Haryana villages |
 | Harvest progress (Sentinel-2) | Not done: reachable, but a multi-hour full-region pull. Plan in `docs/ROADMAP.md` |
 
-Tests: 57 (52 run by default).
+| Model benchmark | LambdaRank, CatBoost and random forest on one and two satellites, chosen on 2024: LightGBM on two satellites wins (2025 PR-AUC 0.280); other algorithms within ~0.004. Gains come from data, not model swaps. `eval/challengers/RESULTS.md` |
+| NOAA-20 in live mode | `PARALI_SATELLITES=snpp,noaa20` pulls the NOAA-20 NRT feed and scores with `models/noaa20/` (2025 PR-AUC 0.414 vs rule 0.340 on its two-satellite target). Tested end to end offline |
+| User guide | `docs/USER_GUIDE.md`: who it is for, every screen and option, field reports, bulletins, morning messages, admin settings. All docs indexed in `docs/README.md` |
+
+Tests: 60 (55 run by default).
 
 ## Not done here (needs new data or real users)
 

@@ -273,3 +273,49 @@ it. Its model choices (Whisper small for Hindi speech, WER 0.57; Qwen2.5-0.5B wi
 guardrail-passing answers vs 0/37 base; DPO, which removed wrong refusals but also correct ones;
 Phi-3.5-mini as an LLM judge, usable for faithfulness only) are documented in the git history
 with their evaluations.
+
+## 15. More data instead of another model: NOAA-20 (December 2026)
+
+Same LightGBM settings, same split; only the fire detections change. A = S-NPP features and target
+(production); C = S-NPP + NOAA-20 features, S-NPP target; B = both for features and target.
+
+| Model | PR-AUC 2025 | Best rule | Fires caught, top 10% |
+| --- | --- | --- | --- |
+| A: S-NPP (production) | 0.266 | 0.191 | 36.8% |
+| C: + NOAA-20 features, S-NPP target | 0.280 | 0.230 | 38.5% |
+| B: + NOAA-20 features and target | 0.414 | 0.340 | 38.5% |
+
+A reproduces the published 0.266 exactly, which checks the setup. C vs A, resampling test days:
++0.014 (95% CI +0.010 to +0.018). B forecasts a different, more complete target (8.4% base rate
+instead of 4.9%), so compare it with its own rule. B is saved as `models/noaa20/` for live mode.
+Full report: [`eval/satellites/RESULTS.md`](../eval/satellites/RESULTS.md).
+
+## 16. A second season: wheat residue, 1 Apr - 31 May (December 2026)
+
+Same features and settings; weather from NASA POWER. On the unseen 2025 wheat season: wheat model
+PR-AUC 0.527, paddy model applied as it is 0.530, best rule 0.461. Wheat-season detections held at
+13-19k a year while paddy-season detections fell 16x, so in 2025 the wheat season had 3.4x the
+paddy season's fires. Full report: [`eval/wheat/RESULTS.md`](../eval/wheat/RESULTS.md).
+
+## 17. Challengers, December 2026: LambdaRank, CatBoost, random forest
+
+Each on S-NPP and on S-NPP + NOAA-20 features, all with the S-NPP target, chosen on 2024:
+
+| Data | Model | PR-AUC 2024 | PR-AUC 2025 | Fires caught, top 10% |
+| --- | --- | --- | --- | --- |
+| S-NPP | LightGBM (production) | 0.351 | 0.266 | 36.8% |
+| S-NPP | CatBoost | 0.343 | 0.269 | 36.7% |
+| S-NPP | Random forest | 0.338 | 0.269 | 37.3% |
+| S-NPP | LightGBM LambdaRank | 0.304 | (0.145)* | 35.1% |
+| + NOAA-20 | LightGBM | **0.374** | **0.280** | 38.5% |
+| + NOAA-20 | CatBoost | 0.368 | 0.284 | 38.8% |
+| + NOAA-20 | Random forest | 0.365 | 0.284 | 39.2% |
+| + NOAA-20 | LightGBM LambdaRank | 0.327 | (0.155)* | 36.7% |
+
+\* LambdaRank scores are only meaningful within a day, so pooled PR-AUC does not apply; compare
+its fires caught in the top 10%.
+
+**Conclusion.** Validation picks LightGBM on two satellites. Algorithms land within ~0.004 of each
+other; the data (a second satellite) moved the score by +0.014. Next gains should come from data
+too: harvest progress from Sentinel-2, field labels. Full report:
+[`eval/challengers/RESULTS.md`](../eval/challengers/RESULTS.md).
