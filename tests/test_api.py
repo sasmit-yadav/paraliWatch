@@ -53,10 +53,15 @@ def test_bulletin_endpoint(meta, tmp_path, monkeypatch):
     monkeypatch.setattr(config, "BULLETIN_DIR", tmp_path)
     b = client.get(f"/api/bulletin?date={meta['default_date']}").json()
     assert b["status"] == "draft" and b["districts"]
-    approved = client.post(
-        f"/api/bulletin/approve?date={meta['default_date']}", json={"official": "Test Officer"}
-    ).json()
-    assert approved["status"] == "approved"
+    url = f"/api/bulletin/approve?date={meta['default_date']}"
+    body = {"official": "Test Officer"}
+    monkeypatch.delenv("PARALI_APPROVE_TOKEN", raising=False)
+    assert client.post(url, json=body).status_code == 403  # switched off without a token
+    monkeypatch.setenv("PARALI_APPROVE_TOKEN", "s3cret")
+    assert client.post(url, json=body).status_code == 401
+    assert client.post(url, json=body, headers={"X-Approve-Token": "wrong"}).status_code == 401
+    approved = client.post(url, json=body, headers={"X-Approve-Token": "s3cret"}).json()
+    assert approved["status"] == "approved" and approved["approved_by"] == "Test Officer"
 
 
 def test_season_timeline_covers_every_forecast_day(meta):

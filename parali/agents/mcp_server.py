@@ -105,12 +105,13 @@ def district_summary(date: str | None = None) -> list[dict]:
 
 
 @mcp.tool()
-def daily_bulletin(date: str | None = None) -> dict:
-    """The agent-written district bulletin (English + Hindi) for a date; generated if missing."""
+def daily_bulletin(date: str | None = None, district: str | None = None) -> dict:
+    """The agent-written bulletin (English, Hindi, Punjabi) for a date: regional, or for one
+    district with its riskiest blocks and villages. Generated if missing."""
     from parali.agents import bulletin
 
     d = _day(date)
-    return (bulletin.load(d) or bulletin.generate(d)).model_dump(mode="json")
+    return (bulletin.load(d, district) or bulletin.generate(d, district=district)).model_dump(mode="json")
 
 
 @mcp.tool()

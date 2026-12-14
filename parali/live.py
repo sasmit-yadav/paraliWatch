@@ -88,9 +88,30 @@ def fetch_fires(year: int, cells: set[str], today: date) -> pd.DataFrame:
 
 
 def fetch_weather(year: int, points: pd.DataFrame, today: date) -> pd.DataFrame:
-    """Observed/analysed weather for the season so far plus the forecast for the next 3 days."""
+    """Observed/analysed weather for the season so far plus the forecast for the next 3 days.
+
+    Days more than a week old no longer change, so they are cached and only the recent days and
+    the forecast are requested on each rebuild (one request per 50 points, not the whole season)."""
     start, end = config.season_bounds(year)
     end = min(end, today + timedelta(days=config.HORIZON_DAYS))
+    cache = config.RAW_DIR / f"weather_live_{year}.parquet"
+    settled_until = today - timedelta(days=7)
+    cached = None
+    if cache.exists():
+        cached = pd.read_parquet(cache)
+        cached["date"] = pd.to_datetime(cached["date"]).dt.date
+        cached = cached[cached["date"] <= settled_until]
+        if not cached.empty:
+            start = max(start, max(cached["date"]) + timedelta(days=1))
+    fresh = _fetch_weather_range(points, start, end)
+    out = fresh if cached is None or cached.empty else pd.concat([cached, fresh], ignore_index=True)
+    out = out.drop_duplicates(["wlat", "wlon", "date"], keep="last").sort_values(["date", "wlat", "wlon"])
+    cache.parent.mkdir(parents=True, exist_ok=True)
+    out[out["date"] <= settled_until].to_parquet(cache, index=False)
+    return out.reset_index(drop=True)
+
+
+def _fetch_weather_range(points: pd.DataFrame, start: date, end: date) -> pd.DataFrame:
     uniq = points[["wlat", "wlon"]].drop_duplicates().reset_index(drop=True)
     frames = []
     for i in range(0, len(uniq), 50):

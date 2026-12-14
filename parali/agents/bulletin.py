@@ -1,8 +1,12 @@
 """Daily district bulletin written by a three-step agent workflow (LangGraph).
 
     monitor  -> reads today's forecast and the last 6 days of detected fires
-    analyst  -> plans where to focus: ranks districts, sets an alert level, gathers reasons
-    writer   -> writes the bulletin in English and Hindi as validated JSON (LLM, or a template)
+    analyst  -> plans where to focus: ranks districts (or one district's areas), sets an alert
+                level, gathers reasons and the blocks and villages of the riskiest areas
+    writer   -> writes the bulletin in English, Hindi and Punjabi as validated JSON (LLM, or a template)
+
+Two kinds: the regional bulletin (top 5 districts) and one bulletin per district, for that
+district's officers, naming the blocks and villages to act on first.
 
 A bulletin is saved as a draft; an official approves it before it is shared (human in the loop).
 """
@@ -30,6 +34,8 @@ class CellNote(BaseModel):
     cell: str
     prob: float
     reasons: list[str]
+    block: str | None = None
+    villages: list[str] = []
 
 
 class DistrictAlert(BaseModel):
@@ -52,6 +58,7 @@ class Text(BaseModel):
 
 class Bulletin(BaseModel):
     date: date
+    district: str | None = None  # None: the regional bulletin
     generated_at: str
     status: Literal["draft", "approved"] = "draft"
     approved_by: str | None = None
@@ -60,10 +67,12 @@ class Bulletin(BaseModel):
     districts: list[DistrictAlert]
     en: Text
     hi: Text
+    pa: Text | None = None  # Punjabi (Gurmukhi); older saved bulletins have none
 
 
 class State(TypedDict, total=False):
     date: date
+    district: str | None
     observations: dict
     focus: list[DistrictAlert]
     bulletin: Bulletin
@@ -98,11 +107,16 @@ def _level(expected: float, high_cells: int) -> Level:
 
 
 def analyst(state: State, n_districts: int = 5, cells_per_district: int = 2) -> State:
-    """Plan: focus on the districts expected to have the most fire cells, and explain why."""
+    """Plan: focus on the districts expected to have the most fire cells, and explain why.
+    For a district bulletin: that district only, with its 5 riskiest areas."""
     s, d, obs = _store(state["date"]), state["date"], state["observations"]
     focus = []
     day = s.day(d).merge(s.grid[["district"]], left_on="cell", right_index=True)
-    for row in obs["summary"][:n_districts]:
+    rows = obs["summary"][:n_districts]
+    if state.get("district"):
+        rows = [r for r in obs["summary"] if r["district"] == state["district"]]
+        cells_per_district = 5
+    for row in rows:
         last, prev = (
             obs["fires_last_3d"].get(row["district"], 0),
             obs["fires_prev_3d"].get(row["district"], 0),
@@ -115,7 +129,13 @@ def analyst(state: State, n_districts: int = 5, cells_per_district: int = 2) -> 
         for cell in cells["cell"]:
             info = s.cell(cell, d)
             notes.append(
-                CellNote(cell=cell, prob=round(info["prob"], 3), reasons=[r["text"] for r in info["reasons"]])
+                CellNote(
+                    cell=cell,
+                    prob=round(info["prob"], 3),
+                    reasons=[r["text"] for r in info["reasons"]],
+                    block=info.get("block"),
+                    villages=info.get("villages", [])[:3],
+                )
             )
         focus.append(
             DistrictAlert(
@@ -135,9 +155,34 @@ def analyst(state: State, n_districts: int = 5, cells_per_district: int = 2) -> 
 
 LEVEL_HI = {"high": "उच्च", "medium": "मध्यम", "low": "कम"}
 TREND_HI = {"rising": "बढ़ रही हैं", "falling": "घट रही हैं", "steady": "स्थिर हैं"}
+LEVEL_PA = {"high": "ਉੱਚ", "medium": "ਦਰਮਿਆਨਾ", "low": "ਘੱਟ"}
+TREND_PA = {"rising": "ਵੱਧ ਰਹੀਆਂ ਹਨ", "falling": "ਘੱਟ ਰਹੀਆਂ ਹਨ", "steady": "ਸਥਿਰ ਹਨ"}
 
 
-def _template(d: date, focus: list[DistrictAlert]) -> tuple[Text, Text]:
+def _areas(f: DistrictAlert, block_word: str, n: int = 3) -> str:
+    """'Patti block (Jhabal, Sohal)' for the riskiest areas, blocks not repeated."""
+    seen, parts = set(), []
+    for c in f.top_cells:
+        if not c.block or c.block in seen:
+            continue
+        seen.add(c.block)
+        names = ", ".join(c.villages[:2])
+        parts.append(f"{c.block} {block_word}" + (f" ({names})" if names else ""))
+        if len(parts) == n:
+            break
+    return "; ".join(parts)
+
+
+def _villages(f: DistrictAlert, n: int = 4) -> str:
+    out = []
+    for c in f.top_cells:
+        for v in c.villages[:2]:
+            if v not in out:
+                out.append(v)
+    return ", ".join(out[:n])
+
+
+def _template(d: date, focus: list[DistrictAlert]) -> tuple[Text, Text, Text]:
     top = focus[0]
     high = [f.district for f in focus if f.level == "high"]
     where = ", ".join(high or [top.district])
@@ -146,13 +191,13 @@ def _template(d: date, focus: list[DistrictAlert]) -> tuple[Text, Text]:
         f"{len(high)} district(s) on high alert for the next 3 days",
         summary=" ".join(
             f"{f.district} ({f.state}): {f.level} risk, "
-            f"about {f.expected_fire_cells:g} cells likely to see fires; "
+            f"about {round(f.expected_fire_cells)} areas likely to see fires; "
             f"{f.fires_last_3d} fires in the last 3 days ({f.trend})."
             for f in focus
         ),
         actions=[
-            f"Send field teams and crop-residue machinery to the highest-risk cells in {where}.",
-            "Contact village heads in the listed cells about in-situ and ex-situ alternatives to burning.",
+            f"Send field teams and crop-residue machinery to the highest-risk areas in {where}.",
+            "Contact village heads in the listed areas about in-situ and ex-situ alternatives to burning.",
             "Recheck the map tomorrow; risk is updated daily.",
         ],
     )
@@ -161,7 +206,7 @@ def _template(d: date, focus: list[DistrictAlert]) -> tuple[Text, Text]:
         f"अगले 3 दिनों के लिए {len(high)} ज़िले उच्च अलर्ट पर",
         summary=" ".join(
             f"{f.district}: जोखिम {LEVEL_HI[f.level]}, "
-            f"लगभग {f.expected_fire_cells:g} क्षेत्रों में आग की संभावना; "
+            f"लगभग {round(f.expected_fire_cells)} क्षेत्रों में आग की संभावना; "
             f"पिछले 3 दिनों में {f.fires_last_3d} आग की घटनाएँ (घटनाएँ {TREND_HI[f.trend]})।"
             for f in focus
         ),
@@ -171,47 +216,121 @@ def _template(d: date, focus: list[DistrictAlert]) -> tuple[Text, Text]:
             "कल फिर से नक्शा देखें; जोखिम रोज़ अपडेट होता है।",
         ],
     )
-    return en, hi
+    pa = Text(
+        headline=f"{top.district} ਵਿੱਚ ਅੱਗ ਦਾ ਖ਼ਤਰਾ {LEVEL_PA[top.level]}; "
+        f"ਅਗਲੇ 3 ਦਿਨਾਂ ਲਈ {len(high)} ਜ਼ਿਲ੍ਹੇ ਉੱਚ ਚੇਤਾਵਨੀ 'ਤੇ",
+        summary=" ".join(
+            f"{f.district}: ਖ਼ਤਰਾ {LEVEL_PA[f.level]}, "
+            f"ਲਗਭਗ {round(f.expected_fire_cells)} ਖੇਤਰਾਂ ਵਿੱਚ ਅੱਗ ਦੀ ਸੰਭਾਵਨਾ; "
+            f"ਪਿਛਲੇ 3 ਦਿਨਾਂ ਵਿੱਚ {f.fires_last_3d} ਅੱਗਾਂ (ਘਟਨਾਵਾਂ {TREND_PA[f.trend]})।"
+            for f in focus
+        ),
+        actions=[
+            f"{where} ਦੇ ਸਭ ਤੋਂ ਵੱਧ ਖ਼ਤਰੇ ਵਾਲੇ ਖੇਤਰਾਂ ਵਿੱਚ ਟੀਮਾਂ ਅਤੇ ਫ਼ਸਲੀ ਰਹਿੰਦ-ਖੂੰਹਦ ਮਸ਼ੀਨਾਂ ਭੇਜੋ।",
+            "ਸੂਚੀ ਵਾਲੇ ਖੇਤਰਾਂ ਦੇ ਸਰਪੰਚਾਂ ਨਾਲ ਪਰਾਲੀ ਸਾੜਨ ਦੇ ਬਦਲਾਂ ਬਾਰੇ ਗੱਲ ਕਰੋ।",
+            "ਕੱਲ੍ਹ ਫਿਰ ਨਕਸ਼ਾ ਵੇਖੋ; ਖ਼ਤਰਾ ਰੋਜ਼ਾਨਾ ਅੱਪਡੇਟ ਹੁੰਦਾ ਹੈ।",
+        ],
+    )
+    return en, hi, pa
+
+
+def _district_template(d: date, f: DistrictAlert, high_areas: int) -> tuple[Text, Text, Text]:
+    """One district's bulletin: its level, expected fires and the blocks and villages to act on."""
+    exp = round(f.expected_fire_cells)
+    en = Text(
+        headline=f"{f.district}: {f.level} fire risk for the next 3 days; {high_areas} high-risk area(s)",
+        summary=(
+            f"About {exp} areas of ~36 km2 in {f.district} are likely to see a fire in the next 3 days. "
+            f"{f.fires_last_3d} fires were detected in the last 3 days ({f.trend})."
+            + (f" Highest risk: {_areas(f, 'block')}." if _areas(f, "block") else "")
+        ),
+        actions=[
+            f"Send field teams and crop-residue machines first to: {_areas(f, 'block') or f.district}.",
+            f"Contact the village heads of {_villages(f) or 'the listed areas'} "
+            "about in-situ and ex-situ alternatives to burning.",
+            "Check the map again tomorrow; risk is updated daily.",
+        ],
+    )
+    hi = Text(
+        headline=f"{f.district}: अगले 3 दिनों में आग का जोखिम {LEVEL_HI[f.level]}; {high_areas} उच्च-जोखिम क्षेत्र",
+        summary=(
+            f"{f.district} में लगभग {exp} क्षेत्रों (हर एक ~36 वर्ग किमी) में अगले 3 दिनों में आग की संभावना है। "
+            f"पिछले 3 दिनों में {f.fires_last_3d} आग की घटनाएँ दर्ज हुईं (घटनाएँ {TREND_HI[f.trend]})।"
+            + (f" सबसे अधिक जोखिम: {_areas(f, 'ब्लॉक')}।" if _areas(f, "ब्लॉक") else "")
+        ),
+        actions=[
+            f"फील्ड टीमें और फसल अवशेष मशीनें पहले यहाँ भेजें: {_areas(f, 'ब्लॉक') or f.district}।",
+            f"{_villages(f) or 'सूचीबद्ध क्षेत्रों'} के ग्राम प्रधानों से पराली जलाने के विकल्पों पर बात करें।",
+            "कल फिर से नक्शा देखें; जोखिम रोज़ अपडेट होता है।",
+        ],
+    )
+    pa = Text(
+        headline=f"{f.district}: ਅਗਲੇ 3 ਦਿਨਾਂ ਲਈ ਅੱਗ ਦਾ ਖ਼ਤਰਾ {LEVEL_PA[f.level]}; {high_areas} ਉੱਚ-ਖ਼ਤਰੇ ਵਾਲੇ ਖੇਤਰ",
+        summary=(
+            f"{f.district} ਵਿੱਚ ਲਗਭਗ {exp} ਖੇਤਰਾਂ (ਹਰੇਕ ~36 ਵਰਗ ਕਿਮੀ) ਵਿੱਚ ਅਗਲੇ 3 ਦਿਨਾਂ ਵਿੱਚ ਅੱਗ ਲੱਗਣ ਦੀ ਸੰਭਾਵਨਾ ਹੈ। "
+            f"ਪਿਛਲੇ 3 ਦਿਨਾਂ ਵਿੱਚ {f.fires_last_3d} ਅੱਗਾਂ ਦਰਜ ਹੋਈਆਂ (ਘਟਨਾਵਾਂ {TREND_PA[f.trend]})।"
+            + (f" ਸਭ ਤੋਂ ਵੱਧ ਖ਼ਤਰਾ: {_areas(f, 'ਬਲਾਕ')}।" if _areas(f, "ਬਲਾਕ") else "")
+        ),
+        actions=[
+            f"ਫੀਲਡ ਟੀਮਾਂ ਅਤੇ ਫ਼ਸਲੀ ਰਹਿੰਦ-ਖੂੰਹਦ ਮਸ਼ੀਨਾਂ ਪਹਿਲਾਂ ਇੱਥੇ ਭੇਜੋ: {_areas(f, 'ਬਲਾਕ') or f.district}।",
+            f"{_villages(f) or 'ਸੂਚੀ ਵਾਲੇ ਖੇਤਰਾਂ'} ਦੇ ਸਰਪੰਚਾਂ ਨਾਲ ਪਰਾਲੀ ਸਾੜਨ ਦੇ ਬਦਲਾਂ ਬਾਰੇ ਗੱਲ ਕਰੋ।",
+            "ਕੱਲ੍ਹ ਫਿਰ ਨਕਸ਼ਾ ਵੇਖੋ; ਖ਼ਤਰਾ ਰੋਜ਼ਾਨਾ ਅੱਪਡੇਟ ਹੁੰਦਾ ਹੈ।",
+        ],
+    )
+    return en, hi, pa
 
 
 WRITER_PROMPT = (
     "You write a short daily bulletin for district agriculture officers about crop-residue fire risk. "
-    "Use ONLY the facts in the JSON below. Copy numbers exactly. Return JSON: "
+    "Use ONLY the facts in the JSON below. Copy numbers exactly. Say 'areas', never 'cells'; name blocks "
+    "and villages from the facts when present. Return JSON: "
     '{{"en": {{"headline": str, "summary": str, "actions": [str]}}, '
-    '"hi": {{"headline": str, "summary": str, "actions": [str]}}}}. '
-    "Hindi must be natural Devanagari. Summary at most 5 sentences; 2-4 concrete actions.\n\nFacts:\n{facts}"
+    '"hi": {{"headline": str, "summary": str, "actions": [str]}}, '
+    '"pa": {{"headline": str, "summary": str, "actions": [str]}}}}. '
+    "Hindi must be natural Devanagari; Punjabi must be natural Gurmukhi. Summary at most 5 sentences; "
+    "2-4 concrete actions.\n\nFacts:\n{facts}"
 )
 
 
 CELL_ID = re.compile(r"\b8[0-9a-f]{14}\b")
-UP = re.compile(r"increas|rising|rise|surg|बढ़", re.IGNORECASE)
-DOWN = re.compile(r"decreas|falling|fall|declin|drop|घट", re.IGNORECASE)
+UP = re.compile(r"increas|rising|rise|surg|बढ़|ਵੱਧ", re.IGNORECASE)
+DOWN = re.compile(r"decreas|falling|fall|declin|drop|घट|ਘੱਟ ਰਹ", re.IGNORECASE)
 
 
-def consistency_problems(en: Text, hi: Text, focus: list[DistrictAlert]) -> list[str]:
+def _text(t: Text) -> str:
+    return " ".join([t.headline, t.summary, *t.actions])
+
+
+def _script_share(text: str, lo: str, hi: str) -> float:
+    letters = [c for c in text if c.isalpha()]
+    return sum(lo <= c <= hi for c in letters) / len(letters) if letters else 0.0
+
+
+def consistency_problems(en: Text, hi: Text, focus: list[DistrictAlert], pa: Text | None = None) -> list[str]:
     """Checks a fluent but wrong bulletin would fail. Numbers are checked separately."""
     problems = []
-    text_en = " ".join([en.headline, en.summary, *en.actions])
-    text_hi = " ".join([hi.headline, hi.summary, *hi.actions])
+    text_en, text_hi = _text(en), _text(hi)
+    text_pa = _text(pa) if pa else ""
     if focus[0].district.lower() not in (en.headline + " " + en.summary).lower():
         problems.append("top district missing from English headline/summary")
-    if CELL_ID.search(text_en) or CELL_ID.search(text_hi):
+    if any(CELL_ID.search(t) for t in (text_en, text_hi, text_pa)):
         problems.append("raw cell IDs in text")
     trends = {f.trend for f in focus}
-    for text in (text_en, text_hi):
+    for text in (text_en, text_hi, text_pa):
         if UP.search(text) and "rising" not in trends:
             problems.append("says fires are rising, but no district is rising")
         if DOWN.search(text) and "falling" not in trends:
             problems.append("says fires are falling, but no district is falling")
-    letters = [c for c in text_hi if c.isalpha()]
-    if not letters or sum("\u0900" <= c <= "\u097f" for c in letters) / len(letters) < 0.6:
+    if _script_share(text_hi, "\u0900", "\u097f") < 0.6:
         problems.append("Hindi text is not mostly Devanagari")
+    if pa is not None and _script_share(text_pa, "\u0a00", "\u0a7f") < 0.6:
+        problems.append("Punjabi text is not mostly Gurmukhi")
     return problems
 
 
 NUMBER = re.compile(r"(?<![\w.])(\d[\d,]*(?:\.\d+)?)")
 DIGITS = re.compile(r"\d+")
-HINDI_DIGITS = str.maketrans("०१२३४५६७८९", "0123456789")
+HINDI_DIGITS = str.maketrans("०१२३४५६७८९੦੧੨੩੪੫੬੭੮੯", "01234567890123456789")  # Devanagari, Gurmukhi
 
 
 def unsupported_numbers(text: str, facts: str) -> set[str]:
@@ -226,38 +345,48 @@ def unsupported_numbers(text: str, facts: str) -> set[str]:
 
 
 def writer(state: State) -> State:
-    d, focus = state["date"], state["focus"]
+    d, focus, district = state["date"], state["focus"], state.get("district")
     facts = json.dumps([f.model_dump() for f in focus], ensure_ascii=False)
     used = "template"
-    en, hi = _template(d, focus)
+    if district:
+        high_areas = _store(d).district_today(d, district)["high"]
+        en, hi, pa = _district_template(d, focus[0], high_areas)
+        facts = json.dumps(
+            {"high_risk_areas": high_areas, "district": focus[0].model_dump()}, ensure_ascii=False
+        )
+    else:
+        en, hi, pa = _template(d, focus)
     if config.BULLETIN_LLM and llm.available():
         try:
             raw = llm.parse_json(
                 llm.chat(
                     [{"role": "user", "content": WRITER_PROMPT.format(facts=facts)}],
-                    max_tokens=900,
+                    max_tokens=1400,
                     json_mode=True,
                     purpose="bulletin",
                 )
             )
-            cand_en, cand_hi = Text.model_validate(raw["en"]), Text.model_validate(raw["hi"])
-            written = " ".join([cand_en.headline, cand_en.summary, *cand_en.actions])
-            problems = consistency_problems(cand_en, cand_hi, focus)
-            if unsupported_numbers(written, facts):
-                problems.append("numbers not in the facts")
+            cand = {k: Text.model_validate(raw[k]) for k in ("en", "hi", "pa")}
+            problems = consistency_problems(cand["en"], cand["hi"], focus, cand["pa"])
+            # every language is checked for invented figures, not only English
+            for k, t in cand.items():
+                if unsupported_numbers(_text(t), facts):
+                    problems.append(f"numbers not in the facts ({k})")
             if not problems:
-                en, hi, used = cand_en, cand_hi, "llm"
+                en, hi, pa, used = cand["en"], cand["hi"], cand["pa"], "llm"
             else:
                 log.info("Bulletin LLM output rejected (%s); using template", "; ".join(problems))
         except (llm.LLMUnavailable, ValueError, KeyError, ValidationError) as exc:
             log.info("Bulletin LLM unavailable or invalid (%s); using template", exc)
     bulletin = Bulletin(
         date=d,
+        district=district,
         generated_at=datetime.now(timezone.utc).isoformat(timespec="seconds"),
         writer=used,
         districts=focus,
         en=en,
         hi=hi,
+        pa=pa,
     )
     return {"bulletin": bulletin}
 
@@ -274,26 +403,34 @@ def workflow():
     return g.compile()
 
 
-def path_for(d: date):
-    return config.BULLETIN_DIR / f"{d.isoformat()}.json"
+def _slug(district: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "-", district.lower()).strip("-")
 
 
-def generate(d: date, save: bool = True) -> Bulletin:
-    bulletin = workflow().invoke({"date": d})["bulletin"]
+def path_for(d: date, district: str | None = None):
+    name = d.isoformat() + (f"__{_slug(district)}" if district else "")
+    return config.BULLETIN_DIR / f"{name}.json"
+
+
+def generate(d: date, save: bool = True, district: str | None = None) -> Bulletin:
+    bulletin = workflow().invoke({"date": d, "district": district})["bulletin"]
     if save:
         config.BULLETIN_DIR.mkdir(parents=True, exist_ok=True)
-        path_for(d).write_text(bulletin.model_dump_json(indent=1), encoding="utf-8")
+        path_for(d, district).write_text(bulletin.model_dump_json(indent=1), encoding="utf-8")
     return bulletin
 
 
-def load(d: date) -> Bulletin | None:
-    p = path_for(d)
-    return Bulletin.model_validate_json(p.read_text(encoding="utf-8")) if p.exists() else None
+def load(d: date, district: str | None = None) -> Bulletin | None:
+    p = path_for(d, district)
+    if not p.exists():
+        return None
+    b = Bulletin.model_validate_json(p.read_text(encoding="utf-8"))
+    return b if b.pa is not None or b.status == "approved" else None  # regenerate pre-Punjabi drafts
 
 
-def approve(d: date, official: str) -> Bulletin:
-    bulletin = load(d) or generate(d)
+def approve(d: date, official: str, district: str | None = None) -> Bulletin:
+    bulletin = load(d, district) or generate(d, district=district)
     bulletin.status, bulletin.approved_by = "approved", official
     bulletin.approved_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
-    path_for(d).write_text(bulletin.model_dump_json(indent=1), encoding="utf-8")
+    path_for(d, district).write_text(bulletin.model_dump_json(indent=1), encoding="utf-8")
     return bulletin

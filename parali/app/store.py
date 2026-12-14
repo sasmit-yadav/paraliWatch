@@ -15,6 +15,18 @@ import pandas as pd
 from parali import config
 from parali.app.explain import describe
 
+# Plain risk levels shown to officers (calibrated chance of a fire in the next 3 days); the
+# same bands as the map legend. On the live 2026 season, areas shown "high" burned 46% of the
+# time, "medium" 27%, "low" 16%.
+LEVELS = (("high", 0.35), ("medium", 0.20), ("low", 0.10))
+
+
+def level(prob: float) -> str:
+    for name, floor in LEVELS:
+        if prob >= floor:
+            return name
+    return "very low"
+
 
 @dataclass
 class Store:
@@ -130,6 +142,81 @@ class Store:
         }
 
     @cached_property
+    def places(self) -> pd.DataFrame:
+        """Villages per cell (parali.pipeline.places), biggest first; empty if not built."""
+        path = config.DEMO_DIR / "places.parquet"
+        if not path.exists():
+            return pd.DataFrame(columns=["cell", "village", "block", "tehsil", "lat", "lon", "area_ha"])
+        return pd.read_parquet(path)
+
+    @cached_property
+    def cell_places(self) -> dict[str, dict]:
+        """cell -> {block, tehsil, villages}: the block and tehsil covering most of the cell's
+        village area, and its villages, largest first."""
+        out = {}
+        for cell, g in self.places.groupby("cell", sort=False):
+            weights = g.groupby("block")["area_ha"].sum()
+            tehsils = g.groupby("tehsil")["area_ha"].sum()
+            out[cell] = {
+                "block": weights.idxmax() if len(weights) else None,
+                "tehsil": tehsils.idxmax() if len(tehsils) else None,
+                "villages": g["village"].tolist(),
+            }
+        return out
+
+    def place(self, cell: str, n_villages: int = 4) -> dict:
+        p = self.cell_places.get(cell)
+        if not p:
+            return {"block": None, "tehsil": None, "villages": [], "more_villages": 0}
+        return {
+            "block": p["block"],
+            "tehsil": p["tehsil"],
+            "villages": p["villages"][:n_villages],
+            "more_villages": max(0, len(p["villages"]) - n_villages),
+        }
+
+    @cached_property
+    def district_index(self) -> list[dict]:
+        """Every district in the study area with its state and bounding box (for the picker)."""
+        g = self.grid.reset_index()
+        rows = []
+        for (district, state), d in g.groupby(["district", "state"]):
+            pad = 0.06
+            rows.append(
+                {
+                    "district": district,
+                    "state": state,
+                    "bbox": [
+                        round(float(d["lon"].min()) - pad, 3),
+                        round(float(d["lat"].min()) - pad, 3),
+                        round(float(d["lon"].max()) + pad, 3),
+                        round(float(d["lat"].max()) + pad, 3),
+                    ],
+                    "areas": int(len(d)),
+                }
+            )
+        return sorted(rows, key=lambda r: (r["state"], r["district"]))
+
+    def has_district(self, district: str) -> bool:
+        return district in set(self.grid["district"])
+
+    def villages_geojson(self, district: str) -> dict:
+        """Village points with names in one district, for map labels when zoomed in."""
+        cells = set(self.grid.index[self.grid["district"] == district])
+        v = self.places[self.places["cell"].isin(cells)]
+        return {
+            "type": "FeatureCollection",
+            "features": [
+                {
+                    "type": "Feature",
+                    "properties": {"name": r.village, "block": r.block, "rank": i},
+                    "geometry": {"type": "Point", "coordinates": [float(r.lon), float(r.lat)]},
+                }
+                for i, r in enumerate(v.sort_values("area_ha", ascending=False).itertuples(index=False))
+            ],
+        }
+
+    @cached_property
     def districts(self) -> dict:
         return json.loads((self.demo_dir / "districts.geojson").read_text(encoding="utf-8"))
 
@@ -225,9 +312,11 @@ class Store:
             ],
         }
 
-    def top(self, d: date, n: int = 10) -> list[dict]:
-        day = self.day(d).nlargest(n, "raw")
-        return [self._summary(r) for r in day.itertuples(index=False)]
+    def top(self, d: date, n: int = 10, district: str | None = None) -> list[dict]:
+        day = self.day(d)
+        if district:
+            day = day[day["cell"].map(self.grid["district"]) == district]
+        return [self._summary(r) for r in day.nlargest(n, "raw").itertuples(index=False)]
 
     def _summary(self, r) -> dict:
         g = self.grid.loc[r.cell]
@@ -239,6 +328,73 @@ class Store:
             "lon": round(float(g["lon"]), 4),
             "prob": float(r.prob),
             "pct_rank": float(r.pct_rank),
+            "level": level(float(r.prob)),
+            **self.place(r.cell),
+        }
+
+    def district_today(self, d: date, district: str) -> dict:
+        """The numbers an officer repeats in a meeting: risk areas by level, expected fires in the
+        next 3 days, fires on the day and in the 3 days before vs the 3 before that."""
+        cells = self.grid.index[self.grid["district"] == district]
+        day = self.day(d)
+        day = day[day["cell"].isin(cells)]
+        levels = day["prob"].map(level).value_counts()
+        f = self.fires[self.fires["cell"].isin(cells)]
+        last3 = int(((f["acq_date"] > d - timedelta(days=3)) & (f["acq_date"] <= d)).sum())
+        prev3 = int(
+            ((f["acq_date"] > d - timedelta(days=6)) & (f["acq_date"] <= d - timedelta(days=3))).sum()
+        )
+        trend = (
+            "rising"
+            if last3 > 1.5 * max(prev3, 1)
+            else "falling"
+            if prev3 > 1.5 * max(last3, 1)
+            else "steady"
+        )
+        return {
+            "district": district,
+            "state": self.grid.loc[cells[0], "state"] if len(cells) else None,
+            "date": d.isoformat(),
+            "areas": int(len(cells)),
+            "high": int(levels.get("high", 0)),
+            "medium": int(levels.get("medium", 0)),
+            "low": int(levels.get("low", 0)),
+            # sum of calibrated probabilities = expected number of areas with a fire
+            "expected_fire_areas": int(round(float(day["prob"].sum()))),
+            "fires_today": int((f["acq_date"] == d).sum()),
+            "fires_last_3d": last3,
+            "fires_prev_3d": prev3,
+            "trend": trend,
+        }
+
+    def track_record(self, d: date, district: str | None = None, days: int = 7, n: int | None = None) -> dict:
+        """How the top-n areas flagged each day did, over the last `days` days whose 3-day outcome
+        is known. Default n: 10 areas in a district, the top 10% of areas region-wide."""
+        if n is None:
+            n = 10 if district else max(1, round(0.1 * len(self.grid)))
+        known = self.forecast.dropna(subset=["fires_next3_count"])
+        known = known[known["date"] <= d]
+        if district:
+            known = known[known["cell"].map(self.grid["district"]) == district]
+        dates = sorted(known["date"].unique())[-days:]
+        flagged = burned = fires_all = fires_flagged = 0
+        for day in dates:
+            k = known[known["date"] == day]
+            top = k.nlargest(n, "raw")
+            flagged += len(top)
+            burned += int((top["fires_next3_count"] > 0).sum())
+            fires_all += int(k["fires_next3_count"].sum())
+            fires_flagged += int(top["fires_next3_count"].sum())
+        return {
+            "district": district,
+            "days": len(dates),
+            "from": dates[0].isoformat() if dates else None,
+            "to": dates[-1].isoformat() if dates else None,
+            "per_day": n,
+            "flagged": flagged,
+            "burned": burned,
+            "fires": fires_all,
+            "fires_in_flagged": fires_flagged,
         }
 
     def cell(self, cell: str, d: date) -> dict | None:
@@ -270,6 +426,7 @@ class Store:
         counts = hist.groupby("acq_date").size()
         out.update(
             date=d.isoformat(),
+            all_villages=self.cell_places.get(cell, {}).get("villages", []),
             reasons=reasons,
             fires_next3_actual=None if pd.isna(r["fires_next3_count"]) else int(r["fires_next3_count"]),
             history=[
