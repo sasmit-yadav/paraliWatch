@@ -51,7 +51,8 @@ fields can look similar. See [Unreported burns](docs/HIDDEN_FIRES.md).
 
 ## What's inside
 
-New to the project? Start with the [learning guide](docs/LEARNING_GUIDE.md): every AI concept
+Using the dashboard (who it is for, every screen and option, field reports, bulletins, morning
+messages): [user guide](docs/USER_GUIDE.md). New to the project? Start with the [learning guide](docs/LEARNING_GUIDE.md): every AI concept
 used here, in plain words, with the file that implements it and the result it produced. To explain
 the code file by file, use the [code guide](docs/CODE_GUIDE.md); for interviews, the
 [interview guide](docs/INTERVIEW_GUIDE.md).
