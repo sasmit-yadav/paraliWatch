@@ -58,8 +58,14 @@ FIRMS_ARCHIVE_URL = (
 FIRMS_AREA_URL = "https://firms.modaps.eosdis.nasa.gov/api/area/csv/{key}/VIIRS_SNPP_NRT/{bbox}/{days}"
 # Same API with a start date: up to 5 days from {start}. Live mode walks the season in 5-day steps.
 FIRMS_AREA_DATED_URL = (
-    "https://firms.modaps.eosdis.nasa.gov/api/area/csv/{key}/VIIRS_SNPP_NRT/{bbox}/{days}/{start}"
+    "https://firms.modaps.eosdis.nasa.gov/api/area/csv/{key}/{source}/{bbox}/{days}/{start}"
 )
+# Live mode's satellites: "snpp" (default, the production model) or "snpp,noaa20" (S-NPP plus
+# NOAA-20, ~50 minutes later), which uses models/noaa20/, trained on both satellites by
+# `python -m parali.forecast.satellites --save`.
+LIVE_SATELLITES = [s.strip() for s in (os.environ.get("PARALI_SATELLITES") or "snpp").split(",") if s.strip()]
+NRT_SOURCES = {"snpp": "VIIRS_SNPP_NRT", "noaa20": "VIIRS_NOAA20_NRT"}
+NOAA20_MODEL_DIR = MODELS_DIR / "noaa20"
 OPEN_METEO_FORECAST_URL = "https://api.open-meteo.com/v1/forecast"  # recent days + forecast, no key
 LIVE_DIR = DATA_DIR / "live"  # live-season files, rebuilt by `python -m parali live` (not committed)
 LIVE_REFRESH_HOURS = float(os.environ.get("PARALI_LIVE_REFRESH_HOURS", "3"))

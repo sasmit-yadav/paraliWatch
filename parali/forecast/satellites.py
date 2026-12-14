@@ -13,7 +13,9 @@ A vs C answers "do the extra detections improve the forecast of the same thing?"
 one would deploy if the answer is yes: it forecasts fires either satellite sees, which is closer to
 the real number of burns. B's scores are on a different target, so they are reported separately.
 
-    python -m parali.forecast.satellites      # writes eval/satellites/{results.json,RESULTS.md}
+    python -m parali.forecast.satellites          # writes eval/satellites/{results.json,RESULTS.md}
+    python -m parali.forecast.satellites --save   # also trains model B for live mode -> models/noaa20/
+                                                  # (then PARALI_SATELLITES=snpp,noaa20 in .env)
 """
 
 from __future__ import annotations
@@ -196,6 +198,47 @@ Same LightGBM settings as production; train 2020-2023, early stopping on 2024, s
 """
 
 
+def save_model() -> dict:
+    """Train model B (both satellites, features and target) for live mode: early stopping and
+    isotonic calibration on 2024, one score on 2025, saved to models/noaa20/."""
+    import joblib
+    from sklearn.isotonic import IsotonicRegression
+
+    grid, weather = build.step_grid(), build.load_weather()
+    both = pd.concat([build.load_fires(), step_noaa20()], ignore_index=True)
+    panel = build_panel(both, weather, grid)
+    tr, va, te = train.split(panel)
+    params = _params()
+    booster = train.fit(tr, va, params)
+    cal = IsotonicRegression(out_of_bounds="clip").fit(
+        booster.predict(va[FEATURES], num_iteration=booster.best_iteration), va[TARGET]
+    )
+    raw = booster.predict(te[FEATURES], num_iteration=booster.best_iteration)
+    te = te.assign(raw=raw, prob=cal.predict(raw), rule=train.BASELINES["neighbourhood_3d"](te))
+    meta = {
+        "satellites": ["snpp", "noaa20"],
+        "target": "a fire seen by S-NPP or NOAA-20 in the next 3 days",
+        "params": params,
+        "best_iteration": int(booster.best_iteration),
+        "features": FEATURES,
+        "test": evaluate(te, "raw"),
+        "test_calibrated": evaluate(te, "prob", probabilistic=True),
+        "best_rule": evaluate(te, "rule"),
+    }
+    d = config.NOAA20_MODEL_DIR
+    d.mkdir(parents=True, exist_ok=True)
+    booster.save_model(str(d / "forecast.txt"), num_iteration=booster.best_iteration)
+    joblib.dump(cal, d / "calibrator.joblib")
+    (d / "meta.json").write_text(json.dumps(meta, indent=1), encoding="utf-8")
+    log.info("saved %s: PR-AUC %.3f (rule %.3f)", d, meta["test"]["pr_auc"], meta["best_rule"]["pr_auc"])
+    return meta
+
+
 if __name__ == "__main__":
+    import sys
+
     logging.basicConfig(level=logging.INFO, format="%(message)s")
-    run()
+    if "--save" in sys.argv:
+        save_model()
+    else:
+        run()
