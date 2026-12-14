@@ -4,94 +4,155 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Parali Watch</title>
-  <meta name="description" content="Next-3-day crop-residue fire risk for Punjab and Haryana, with reasons.">
+  <meta name="description" content="Next-3-day crop-residue fire risk for Punjab and Haryana, by district, block and village.">
   <meta name="theme-color" content="#0a0a0a">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23000'/%3E%3Cpath d='M16 3 27.3 9.5v13L16 29 4.7 22.5v-13z' fill='none' stroke='%2376b900' stroke-width='2.2'/%3E%3Cpath d='M16 9c2.8 3 4.6 5.6 4.6 8.4a4.6 4.6 0 0 1-9.2 0c0-1.6.7-3 1.8-4.2.3 1.4 1 2.3 2 2.6-.6-2.4-.2-4.6.8-6.8z' fill='%2376b900'/%3E%3C/svg%3E">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700;800&family=Barlow+Condensed:wght@500;600;700&display=swap">
-  <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
+  <link rel="preload" href="/static/fonts/barlow-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/static/vendor/maplibre/maplibre-gl.css">
   <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
   <header class="topbar">
-    <a class="brand" href="/" aria-label="Parali Watch home">
+    <a class="brand" href="/" aria-label="Parali Watch">
       <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
         <path d="M16 2 28.1 9v14L16 30 3.9 23V9z" fill="none" stroke="currentColor" stroke-width="2"/>
         <path d="M16 9c2.8 3 4.6 5.6 4.6 8.4a4.6 4.6 0 0 1-9.2 0c0-1.6.7-3 1.8-4.2.3 1.4 1 2.3 2 2.6-.6-2.4-.2-4.6.8-6.8z" fill="currentColor"/>
       </svg>
       <span class="brand-text">
         <span class="brand-name">Parali Watch</span>
-        <span class="brand-sub">Crop-residue fire risk · Punjab &amp; Haryana · next 3 days</span>
+        <span class="brand-sub" data-i18n="sub"></span>
       </span>
     </a>
-    <dl class="kpis" id="kpis" aria-label="Model performance">
-      <div class="kpi"><dt id="kpi-capture-label">Fires caught in top 10% of cells</dt><dd><span id="kpi-capture">–</span><small id="kpi-capture-rule"></small></dd></div>
-      <div class="kpi"><dt id="kpi-prauc-label">PR-AUC</dt><dd><span id="kpi-prauc">–</span><small id="kpi-prauc-rule"></small></dd></div>
-      <div class="kpi"><dt>Grid</dt><dd>2,455<small>H3 cells</small></dd></div>
-    </dl>
-    <div class="season-switch">
+    <label class="district-pick">
+      <span class="eyebrow" data-i18n="district"></span>
+      <select id="district-select"></select>
+    </label>
+    <div class="top-right">
+      <span class="badge" id="fresh-badge" hidden></span>
       <div class="seg" id="season-seg" role="group" aria-label="Season" hidden></div>
-      <span class="badge" id="mode-badge">Loading…</span>
+      <div class="seg" id="lang-seg" role="group" aria-label="Language">
+        <button class="seg-btn" data-lang="en" lang="en">EN</button>
+        <button class="seg-btn" data-lang="hi" lang="hi">हिं</button>
+        <button class="seg-btn" data-lang="pa" lang="pa">ਪੰ</button>
+      </div>
     </div>
   </header>
 
-  <main class="layout">
-    <aside class="panel" aria-label="Controls and details">
-      <nav class="tabs" role="tablist" aria-label="Panels">
-        <button class="tab active" role="tab" id="tab-risk" aria-selected="true" aria-controls="pane-risk">Risk</button>
-        <button class="tab" role="tab" id="tab-air" aria-selected="false" aria-controls="pane-air">Delhi air</button>
-        <button class="tab" role="tab" id="tab-bulletin" aria-selected="false" aria-controls="pane-bulletin">Bulletin</button>
+  <div class="banner" id="banner" role="alert" hidden></div>
+
+  <nav class="view-switch" aria-label="View">
+    <button class="seg-btn active" id="view-list" data-i18n="show_list"></button>
+    <button class="seg-btn" id="view-map" data-i18n="show_map"></button>
+  </nav>
+
+  <main class="layout" id="layout" data-view="list">
+    <aside class="panel" aria-label="District details">
+      <nav class="tabs" role="tablist">
+        <button class="tab active" role="tab" id="tab-district" aria-selected="true" aria-controls="pane-district" data-i18n="tab_district"></button>
+        <button class="tab" role="tab" id="tab-bulletin" aria-selected="false" aria-controls="pane-bulletin" data-i18n="tab_bulletin"></button>
+        <button class="tab" role="tab" id="tab-air" aria-selected="false" aria-controls="pane-air" data-i18n="tab_air"></button>
+        <button class="tab" role="tab" id="tab-accuracy" aria-selected="false" aria-controls="pane-accuracy" data-i18n="tab_accuracy"></button>
       </nav>
 
-      <div class="pane" id="pane-risk" role="tabpanel" aria-labelledby="tab-risk">
-        <section class="card" id="detail" hidden>
+      <div class="pane" id="pane-district" role="tabpanel" aria-labelledby="tab-district">
+        <section class="card error-card" id="error-card" hidden>
+          <p id="error-text"></p>
+          <button class="btn" id="retry" data-i18n="retry"></button>
+        </section>
+
+        <section class="card today" id="today-card" aria-live="polite">
+          <div class="card-head"><h2 id="today-title"></h2><span class="hint" id="today-date"></span></div>
+          <div class="today-grid">
+            <div class="stat stat-strong"><span class="stat-value" id="t-high">–</span><span class="stat-label" data-i18n="high_areas"></span></div>
+            <div class="stat"><span class="stat-value" id="t-expected">–</span><span class="stat-label" data-i18n="expected"></span></div>
+            <div class="stat"><span class="stat-value" id="t-fires">–</span><span class="stat-label" data-i18n="fires_3d"></span><span class="stat-sub" id="t-trend"></span></div>
+          </div>
+        </section>
+
+        <section class="card skeleton-host" id="act-card">
+          <div class="card-head"><h2 data-i18n="where_to_act"></h2></div>
+          <p class="muted small" data-i18n="where_hint"></p>
+          <ol class="act-list" id="act-list"></ol>
+          <div class="act-tools">
+            <button class="btn" id="copy-whatsapp" data-i18n="copy_whatsapp"></button>
+            <button class="btn btn-ghost" id="download-csv" data-i18n="download_csv"></button>
+            <button class="btn btn-ghost" id="print" data-i18n="print"></button>
+          </div>
+        </section>
+
+        <section class="card" id="watch-card" hidden>
+          <div class="card-head"><h2 data-i18n="districts_to_watch"></h2></div>
+          <p class="muted small" data-i18n="districts_hint"></p>
+          <ol class="watch-list" id="watch-list"></ol>
+        </section>
+
+        <section class="card detail" id="detail" hidden>
           <div class="detail-head">
             <div>
-              <p class="eyebrow">Selected cell</p>
-              <h2 id="d-district">-</h2>
-              <p class="muted mono small" id="d-meta">-</p>
+              <p class="eyebrow" data-i18n="selected_area"></p>
+              <h2 id="d-title">-</h2>
+              <p class="muted small" id="d-sub"></p>
             </div>
-            <button class="icon-btn" id="close-detail" aria-label="Close details">&#215;</button>
+            <button class="icon-btn" id="close-detail" data-i18n-aria="close">&#215;</button>
           </div>
           <div class="stat-row">
-            <div class="stat"><span class="stat-value" id="d-prob">-</span><span class="stat-label">chance of fire, next 3 days</span></div>
-            <div class="stat"><span class="stat-value" id="d-rank">-</span><span class="stat-label">of cells today, by risk</span></div>
+            <div class="stat"><span class="stat-value" id="d-prob">-</span><span class="stat-label" id="d-prob-label"></span></div>
+            <div class="stat"><span class="stat-value" id="d-level">-</span><span class="stat-label" id="d-rank"></span></div>
           </div>
-          <h3>Why the model says so</h3>
+          <h3 data-i18n="villages"></h3>
+          <p class="villages" id="d-villages"></p>
+          <a class="btn btn-ghost link-btn" id="d-directions" target="_blank" rel="noopener" data-i18n="directions"></a>
+          <h3 data-i18n="why"></h3>
           <ol class="reasons" id="d-reasons"></ol>
-          <h3>Fires in this cell, last 14 days</h3>
-          <div class="spark" id="d-history" role="img" aria-label="Daily fires in the last 14 days"></div>
+          <h3 data-i18n="history"></h3>
+          <div class="spark" id="d-history" role="img"></div>
           <p class="outcome" id="d-outcome"></p>
+          <form class="report" id="report-form">
+            <h3 data-i18n="report_title"></h3>
+            <div class="report-options" id="report-options"></div>
+            <button class="btn" type="submit" data-i18n="report_send"></button>
+            <p class="small muted" id="report-status" aria-live="polite"></p>
+          </form>
         </section>
 
-        <section class="card">
-          <div class="card-head"><h2>Highest risk today</h2><span class="hint">click to fly</span></div>
-          <ol class="top-list" id="top-list"></ol>
+        <section class="card" id="track-card">
+          <div class="card-head"><h2 data-i18n="track_title"></h2></div>
+          <p class="small" id="track-text"></p>
+          <p class="small muted" id="reports-text"></p>
         </section>
+      </div>
 
-        <section class="card" id="unreported-card" hidden>
-          <div class="card-head"><h2>Possible unreported burns</h2><span class="hint">Sentinel-2</span></div>
-          <p class="small" id="unreported-text"></p>
-          <p class="muted small">Fields that turned dark between two satellite photos, where the fire satellite saw nothing: fires lit and put out between its passes. Some may be freshly ploughed fields instead, so treat them as places to check. Covered: the three dashed study areas.</p>
-        </section>
-
-        <section class="card about">
-          <p id="metrics-line"></p>
-          <p>Cells are ~36 km² H3 hexagons. Probabilities are calibrated on the 2024 season.
-            <span id="data-line">Data: NASA FIRMS (VIIRS), Open-Meteo ERA5, geoBoundaries.</span></p>
+      <div class="pane" id="pane-bulletin" role="tabpanel" aria-labelledby="tab-bulletin" hidden>
+        <section class="card" id="bulletin-card">
+          <div class="card-head"><h2 data-i18n="bulletin_title"></h2><span class="hint" id="b-scope"></span></div>
+          <p class="status-line" id="b-status"></p>
+          <p class="status-line warn" id="b-changed" hidden data-i18n="changed_since"></p>
+          <h3 id="b-headline" class="b-headline"></h3>
+          <p id="b-summary" class="b-summary"></p>
+          <ul id="b-actions" class="b-actions"></ul>
+          <ul id="b-districts" class="b-districts"></ul>
+          <div class="act-tools">
+            <button class="btn" id="b-copy" data-i18n="copy_whatsapp"></button>
+            <button class="btn btn-ghost" id="b-print" data-i18n="print"></button>
+          </div>
+          <form id="approve-form" class="approve">
+            <input id="approver" type="text" data-i18n-ph="approve_name" data-i18n-aria="approve_name" maxlength="80" autocomplete="name">
+            <input id="approve-code" type="password" data-i18n-ph="approve_code" data-i18n-aria="approve_code" maxlength="200" autocomplete="off">
+            <button type="submit" class="btn" data-i18n="approve_btn"></button>
+          </form>
+          <p class="small muted" id="approve-msg" aria-live="polite"></p>
         </section>
       </div>
 
       <div class="pane" id="pane-air" role="tabpanel" aria-labelledby="tab-air" hidden>
         <section class="card" id="air-card">
-          <div class="card-head"><h2>Smoke reaching Delhi</h2><span class="hint" id="air-when"></span></div>
+          <div class="card-head"><h2 data-i18n="air_title"></h2><span class="hint" id="air-when"></span></div>
           <div class="stat-row">
-            <div class="stat"><span class="stat-value" id="air-pm">-</span><span class="stat-label" id="air-pm-label">PM2.5 in Delhi, µg/m³</span></div>
-            <div class="stat"><span class="stat-value" id="air-share">-</span><span class="stat-label">of it from crop fires (low-high estimate)</span></div>
+            <div class="stat"><span class="stat-value" id="air-pm">-</span><span class="stat-label" id="air-pm-label"></span></div>
+            <div class="stat"><span class="stat-value" id="air-share">-</span><span class="stat-label" data-i18n="air_share"></span></div>
           </div>
           <p class="air-cat" id="air-cat"></p>
-          <h3>The season</h3>
+          <h3 data-i18n="air_season"></h3>
           <ul class="air-legend" aria-hidden="true">
             <li><i class="key-dot"></i>Measured</li>
             <li><i class="key-line"></i>Model</li>
@@ -101,70 +162,67 @@
           <div class="air-chart-wrap">
             <svg id="air-chart" class="air-chart" role="img" aria-label="Delhi PM2.5 across the season: measured, modelled, and the part added by crop fires"></svg>
           </div>
-          <h3 id="air-next-title">Next 3 days</h3>
+          <h3 id="air-next-title" data-i18n="air_next"></h3>
           <ul class="air-next" id="air-next"></ul>
-          <h3>Where the fire smoke came from</h3>
+          <h3 data-i18n="air_from"></h3>
           <ul class="air-districts" id="air-districts"></ul>
           <p class="muted small" id="air-note"></p>
         </section>
       </div>
 
-      <div class="pane" id="pane-bulletin" role="tabpanel" aria-labelledby="tab-bulletin" hidden>
-        <section class="card" id="bulletin-card">
-          <div class="card-head">
-            <h2>Daily bulletin</h2>
-            <div class="seg" role="group" aria-label="Bulletin language">
-              <button id="lang-en" class="seg-btn active" aria-pressed="true">EN</button>
-              <button id="lang-hi" class="seg-btn" aria-pressed="false">हिं</button>
-            </div>
+      <div class="pane" id="pane-accuracy" role="tabpanel" aria-labelledby="tab-accuracy" hidden>
+        <section class="card">
+          <div class="card-head"><h2 data-i18n="accuracy_title"></h2></div>
+          <p class="small muted" id="acc-scope"></p>
+          <div class="stat-row">
+            <div class="stat"><span class="stat-value" id="acc-capture">–</span><span class="stat-label" data-i18n="acc_capture"></span><span class="stat-sub" id="acc-capture-rule"></span></div>
+            <div class="stat"><span class="stat-value" id="acc-prauc">–</span><span class="stat-label" data-i18n="acc_prauc"></span><span class="stat-sub" id="acc-prauc-rule"></span></div>
           </div>
-          <p class="status-line" id="b-status">Written by agents for district officers. Draft until approved.</p>
-          <h3 id="b-headline" class="b-headline"></h3>
-          <p id="b-summary" class="b-summary"></p>
-          <ul id="b-actions" class="b-actions"></ul>
-          <ul id="b-districts" class="b-districts"></ul>
-          <form id="approve-form" class="approve">
-            <input id="approver" type="text" placeholder="Your name to approve" aria-label="Approver name" maxlength="80">
-            <button type="submit" class="btn">Approve</button>
-          </form>
+          <p class="small" id="acc-track"></p>
+          <p class="small" data-i18n="acc_calibration"></p>
+          <p class="small muted" data-i18n="acc_note"></p>
         </section>
       </div>
-
     </aside>
 
     <section class="stage" aria-label="Map and season timeline">
       <div class="timebar">
         <div class="date-block">
-          <button class="icon-btn" id="play" aria-label="Play the season" title="Play the season">
+          <button class="icon-btn" id="play" data-i18n-aria="play">
             <svg id="play-icon" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M7 5v14l12-7z" fill="currentColor"/></svg>
           </button>
-          <button class="icon-btn" id="prev-day" aria-label="Previous day">&#8249;</button>
+          <button class="icon-btn" id="prev-day" data-i18n-aria="prev_day">&#8249;</button>
           <div class="date-text">
-            <label class="eyebrow" for="date-range">Forecast date</label>
+            <label class="eyebrow" for="date-range" data-i18n="forecast_date"></label>
             <output id="date-label" class="date-label">-</output>
           </div>
-          <button class="icon-btn" id="next-day" aria-label="Next day">&#8250;</button>
+          <button class="icon-btn" id="next-day" data-i18n-aria="next_day">&#8250;</button>
         </div>
         <div class="timeline-wrap">
           <div class="timeline-head">
-            <span class="eyebrow" id="timeline-title">Fires detected per day</span>
+            <span class="eyebrow" id="timeline-title"></span>
             <span class="timeline-readout" id="timeline-readout"></span>
           </div>
-          <svg id="timeline" class="timeline" role="img" aria-label="Fires detected per day across the season; the selected day is highlighted"></svg>
-          <input type="range" id="date-range" min="0" max="0" value="0" aria-label="Forecast date">
+          <svg id="timeline" class="timeline" role="img" aria-hidden="true"></svg>
+          <input type="range" id="date-range" min="0" max="0" value="0" data-i18n-aria="forecast_date">
         </div>
       </div>
-      <div id="map" aria-label="Map of fire risk"></div>
-      <div class="map-legend" aria-label="Legend">
-        <p class="eyebrow">Chance of fire, next 3 days</p>
+      <div id="map" role="region" aria-label="Map of fire risk"></div>
+      <details class="map-legend" id="legend-box" open>
+        <summary class="eyebrow" data-i18n="legend_title"></summary>
         <ul class="legend" id="legend"></ul>
-        <label class="toggle"><input type="checkbox" id="show-fires" checked> <span class="dot"></span> Fires detected that day (NASA VIIRS)</label>
-        <label class="toggle" id="unreported-toggle" hidden><input type="checkbox" id="show-unreported" checked> <span class="ring"></span> Possible unreported burns (Sentinel-2, dashed areas only)</label>
-      </div>
+        <label class="toggle"><input type="checkbox" id="show-fires" checked> <span class="dot"></span> <span data-i18n="legend_fires"></span></label>
+        <details class="research" id="research" hidden>
+          <summary data-i18n="research_layers"></summary>
+          <p class="small" data-i18n="research_warning"></p>
+          <label class="toggle"><input type="checkbox" id="show-unreported"> <span class="ring"></span> <span data-i18n="show_unreported"></span></label>
+          <p class="small muted" id="unreported-text"></p>
+        </details>
+      </details>
     </section>
   </main>
 
-  <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
-  <script src="/static/app.js"></script>
+  <script src="/static/vendor/maplibre/maplibre-gl.js"></script>
+  <script type="module" src="/static/js/main.js"></script>
 </body>
 </html>

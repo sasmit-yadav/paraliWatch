@@ -34,12 +34,16 @@ FILES = {
     "Haryana": f"{BASE}/HARYANA/HARYANA_VILLAGES.geojson",
 }
 OUT = config.DEMO_DIR / "places.parquet"
-CENSUS_NO = re.compile(r"\s*\(\d+\)\s*$")
+# Census tags that are not part of the name: serial numbers "(237)", "(53/1)", "(239" and
+# town or part markers "(Part)", "(NP)", "(MC + OG)". Alternative names "(Dhakaula)" stay.
+CENSUS_NO = re.compile(
+    r"\s*\((?:[^)]*\d[^)]*\)?|(?:part|np|ct|og|mc|r|m\.?\s*cl\.?)(?:\s*\+\s*\w+)*\))", re.IGNORECASE
+)
 
 
 def village_name(p: dict) -> str | None:
     """Census 2011 name without its serial number; else the Survey of India name, title-cased."""
-    census = CENSUS_NO.sub("", (p.get("vilname11") or "").strip())
+    census = " ".join(CENSUS_NO.sub("", (p.get("vilname11") or "").strip()).split())
     if census:
         return census
     soi = (p.get("vilnam_soi") or "").strip()

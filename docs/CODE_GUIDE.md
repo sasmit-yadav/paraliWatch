@@ -289,37 +289,36 @@ days"); `describe(feature, value)` fills the value and handles "fire detected to
   replay or versioned live URLs, 2 min for unversioned live ones, `/api/meta` never cached).
 - **Helpers:** `_season()` → 404 for unknown seasons; `_parse_day()` → 400 for bad dates, 404 for
   dates outside the season.
-- **Endpoints:** `health`, `live/status`, `meta`, `risk`, `fires`, `season`, `top`,
-  `cell/{cell}`, `districts`, `district-summary`, `unreported`, `smoke`, `bulletin`,
-  `bulletin/approve` (Pydantic `Approval` body), and `/` (the dashboard). Every data endpoint
-  accepts `?season=`.
+- **Endpoints:** `health`, `live/status`, `meta` (now with data `freshness`, `approval_enabled`,
+  `research_layers`, risk `levels`, `basemap`), `risk`, `fires`, `season`, `top` (`?district=`,
+  with block and villages), `cell/{cell}` (villages with coordinates, reasons in EN/HI/PA),
+  `districts`, `district-list`, `district-today`, `track-record`, `villages`, `district-summary`,
+  `unreported` (404 when research layers are off), `smoke`, `bulletin` (`?district=`),
+  `bulletin/approve` (needs `X-Approve-Token`), `field-report` (POST a visit, GET a summary), and
+  `/` (the dashboard). Every data endpoint accepts `?season=`.
 
-### `static/index.html`, `style.css`, `app.js` (~1,000 lines total): the dashboard
+### `static/` (~1,800 lines): the dashboard
 
-- **index.html:** header (brand, KPIs, Live/replay switch, freshness badge), left panel with three
-  tabs (Risk, Delhi air, Bulletin), timeline bar, map, legend with layer toggles.
-- **style.css:** dark theme as CSS variables: lime accent for interface only, orange ramp for risk,
-  status colours for alerts; phone layout under 900 px.
-- **app.js, key functions:**
+- **index.html:** header (brand, district picker, data freshness, Live/replay, EN/हिं/ਪੰ), a
+  warning banner, a List/Map switch for phones, the panel (My district, Bulletin, Delhi air,
+  Accuracy), the timeline bar, the map and a collapsible legend with the research layer inside.
+- **style.css:** dark theme as CSS variables: lime for interface, orange for risk, cyan only for
+  the research layer; self-hosted Barlow + Noto Sans Devanagari/Gurmukhi; phone layout under
+  900 px; print styles for the list and the bulletin.
+- **vendor/maplibre, fonts/:** MapLibre GL JS 4.7.1 and the fonts, served by the app (no CDN).
+- **js/ modules:**
 
-| Function | What it does |
+| File | What it does |
 | --- | --- |
-| `getJSON`, `qs(d)` | fetch helper; every request carries the season and, in live mode, the build version |
-| `dayData(d)` | fetches risk + fires + top + unreported for a day, **cached in memory**, next 2 days prefetched |
-| `map.on("load")` | adds sources/layers (risk fill, districts, selection halo, fires, unreported rings, study boxes) |
-| `loadSeason(season)` | reads `/api/meta`, sets dates, KPIs, timeline, keeps the selected day when possible |
-| `renderHeader`, `renderSeasonSwitch` | season-aware labels, KPIs and the Live/replay toggle |
-| `loadDay()` | draws one day: map, top list, selected cell, bulletin, Delhi air, unreported card |
-| `selectCell(cell)` | the details card: probability, rank, 3 reasons with bars, 14-day history, outcome |
-| `renderTimeline()` + pointer handlers | the season bar chart above the map, hover tooltip, click to jump |
-| `step`, `setPlaying` | arrow keys / play button, one day per second |
-| `loadBulletin`, `renderBulletin`, `setLang`, approve form | the bulletin tab (EN/HI, approval) |
-| `loadAir`, `renderAirChart` | the Delhi air tab: PM2.5, fire share range, next 3 days, SVG chart with hover |
-| `renderUnreported` | rings on the map + the summary card |
-| `refreshLive()` | every 10 minutes, reloads if a new live build appeared |
+| `i18n.js` | every interface string in English, Hindi and Punjabi; `t()`, dates (Punjabi built by hand) |
+| `api.js` | fetch helpers; `qs()` puts season, live build and district in every URL; `dayData()` caches a day and prefetches the next two |
+| `map.js` | MapLibre layers: risk (faint below 10%, lighter when zoomed in), district outline, selection, fires, village dots and labels, research rings |
+| `air.js` | the Delhi air tab: PM2.5, fire share range, next 3 days, SVG chart |
+| `main.js` | the app: URL state, district picker, today card, "where to act" list, area details and field report, track record, bulletin and approval, WhatsApp/CSV/print, timeline, play, freshness banner, live refresh |
 
-*Likely question:* "Why no React?" Three files and no build step were enough; a framework could
-come if the interface grows.
+*Likely question:* "Why no React?" Plain ES modules and no build step are still enough: each
+panel has one render function fed from one `app` state object. Preact or Svelte would be the step
+if offline support and more screens arrive.
 
 ---
 
@@ -519,7 +518,7 @@ Eight MCP tools: `available_dates`, `get_risk`, `explain_cell`, `get_fires`, `di
 scored once on 2025 → `report.write` → `export.run`.
 
 **B. A user clicks a hexagon**
-`app.js selectCell` → `GET /api/cell/{cell}?date&season` → `main.cell` → `seasons.get` →
+`main.js selectCell` → `GET /api/cell/{cell}?date&season` → `main.cell` → `seasons.get` →
 `Store.cell` → reasons from `forecast_<year>.parquet` (computed by `train.explain` at export time)
 → `explain.describe` → JSON → details card.
 

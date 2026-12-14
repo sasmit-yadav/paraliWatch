@@ -44,7 +44,7 @@ def test_bad_inputs_are_rejected(meta):
 
 def test_dashboard_is_served():
     assert client.get("/").status_code == 200
-    assert client.get("/static/app.js").status_code == 200
+    assert client.get("/static/js/main.js").status_code == 200
 
 
 def test_bulletin_endpoint(meta, tmp_path, monkeypatch):

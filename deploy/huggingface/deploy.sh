@@ -19,6 +19,9 @@ find "$WORK/space" -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
 git -C "$ROOT" archive HEAD | tar -x -C "$WORK/space"
 rm -rf "$WORK/space/models/burn_scars" "$WORK/space/deploy"
 cp "$ROOT/deploy/huggingface/README.md" "$WORK/space/README.md"
+# A public demo hides the "possible unreported burns" research layer. Approval of bulletins stays
+# off unless you add PARALI_APPROVE_TOKEN as a secret in the Space settings.
+echo 'ENV PARALI_RESEARCH_LAYERS=0' >> "$WORK/space/Dockerfile"
 
 cd "$WORK/space"
 git add -A

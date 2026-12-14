@@ -222,6 +222,7 @@ def meta(season: int | None = None) -> dict:
         "approval_enabled": bool(os.environ.get("PARALI_APPROVE_TOKEN")),
         "research_layers": research_layers(),
         "levels": {name: floor for name, floor in LEVELS},
+        "basemap": {"tiles": config.BASEMAP_TILES, "attribution": config.BASEMAP_ATTRIBUTION},
     }
     if st.live:
         m = live.meta() or {}
@@ -277,7 +278,8 @@ def district_list() -> list[dict]:
 
 
 @app.get("/api/district-today")
-def district_today(district: str, date: str | None = None, season: int | None = None) -> dict:
+def district_today(district: str | None = None, date: str | None = None, season: int | None = None) -> dict:
+    """Today's numbers for one district, or the whole study area without ?district=."""
     st = _season(season)
     return st.district_today(_parse_day(date, st), _district(st, district))
 

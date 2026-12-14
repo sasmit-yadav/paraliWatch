@@ -8,6 +8,32 @@
 | 4. Ops + polish | 8 | MLflow tracking and registry, drift monitoring, verified Docker image, Hugging Face Space deploy | Done (Space push needs your account) |
 | 5. Live and impact | 9 | Live season, smoke reaching Delhi, possible unreported burns from Sentinel-2 | Done |
 
+## District-first dashboard (done, after the product review)
+
+- [x] District picker (remembered, in the URL); today's numbers per district; region overview lists districts to watch
+- [x] Village, block and tehsil names for every area (Census 2011 / LGD village boundaries, `parali/pipeline/places.py`)
+- [x] Plain risk levels (High / Medium / Low / Very low) matching the legend; "areas", not "cells"; whole numbers
+- [x] Track record per district and region-wide; model metrics moved to an Accuracy tab
+- [x] Per-district bulletins in English, Hindi and Punjabi; invented-number check on every language
+- [x] Bulletin approval needs a shared code; approved bulletins flagged when the data changed after approval
+- [x] Field reports ("what the team found") stored per area: the feedback loop and future labels
+- [x] Live data freshness banner (stale, failed refresh, season over)
+- [x] Copy for WhatsApp, CSV download, print views; date, district, area and language kept in the URL
+- [x] Hindi and Punjabi interface; self-hosted MapLibre and fonts (Devanagari, Gurmukhi)
+- [x] Phone layout (list first, map behind a switch); contrast and keyboard fixes; collapsible legend
+- [x] Unreported burns moved behind a "Research layers" toggle (off by default, switch-off for public servers)
+- [x] Live weather cache: past days are not refetched on every rebuild
+- [x] Browser smoke test (Playwright) in CI
+- [ ] Wire field reports into evaluation (precision of unreported burns, district hit rates)
+- [ ] Push delivery: a daily message per district (email or Telegram, then WhatsApp Business)
+- [ ] Hindi and Punjabi place names (needs an LGD name table in those scripts)
+
+## Model follow-ups from the review
+
+- [ ] Harvest progress as a feature (Sentinel-2 harvested vs standing paddy): likely the largest gain
+- [ ] NOAA-20 / NOAA-21 VIIRS detections (retrain: they change the fire counts)
+- [ ] Wheat season (April-May) with the same pipeline
+
 ## Phase 1 follow-ups
 
 - [x] Live mode: pull today's fires with a FIRMS key and forecast the current season ([Live mode](LIVE.md))

@@ -102,6 +102,15 @@ uv run python -m parali unreported train               # train + evaluate the un
 
 Or with Docker: `docker compose up --build`.
 
+**Running it for real officials** (all optional, in `.env`; see `.env.example`):
+
+| Setting | What it does |
+| --- | --- |
+| `PARALI_APPROVE_TOKEN` | Shared code needed to approve a bulletin. Unset = approval switched off |
+| `PARALI_FIELD_TOKEN` | Shared code needed to send field reports. Unset = open (demo) |
+| `PARALI_RESEARCH_LAYERS=0` | Hides "possible unreported burns" (do this on anything public) |
+| `PARALI_TILES` | Basemap tile URL. OpenStreetMap's own server is for demos only |
+
 ### Phase 3 extra (optional)
 
 ```bash
@@ -125,7 +134,8 @@ bash deploy/huggingface/deploy.sh <hf-user>/<space>   # public demo (see docs/OP
 ```bash
 uv run python -m parali data    # downloads ~330 MB of FIRMS archives, boundaries, weather (~5 min)
 uv run python -m parali train   # trains, evaluates, writes eval/ and data/demo/ (~2 min)
-uv run pytest                   # 40 tests (model tests skip unless the optional groups are installed)
+uv run python -m parali.pipeline.places   # village/block/tehsil names per area -> data/demo/places.parquet
+uv run pytest                   # 54 tests (model tests skip unless the optional groups are installed)
 ```
 
 ## How it works
@@ -138,9 +148,14 @@ uv run pytest                   # 40 tests (model tests skip unless the optional
 4. **Model:** LightGBM, trained on 2020-2023, tuned and calibrated on 2024, tested once on 2025.
 5. **Explanations:** the top 3 SHAP reasons per cell, written as plain sentences ("15 fires in the
    6 surrounding cells over 7 days").
-6. **Dashboard:** FastAPI + MapLibre. Scrub or play the season on a timeline of daily fires, see
-   risk on the map, click a cell for its reasons, its 14-day history and what actually happened
-   next.
+6. **Dashboard:** FastAPI + MapLibre, built around one question: *where should I act today in my
+   district?* Pick a district (remembered, and kept in the link) to get today's numbers (high-risk
+   areas, areas likely to see a fire, fires in the last 3 days and the trend), the riskiest areas
+   named by **block and villages**, a track record ("of the 10 areas flagged here each day last
+   week, 50 of 70 burned"), and a list to copy into WhatsApp, download as CSV or print. Click an
+   area for its villages, directions, the reasons, its 14-day history, what actually happened, and
+   a one-tap field report. The interface is in English, Hindi and Punjabi, works on a phone (list
+   first, map behind a switch), and warns when live data is stale or a refresh failed.
 7. **Smoke:** Delhi's measured PM2.5 (US Embassy monitor, OpenAQ archive) modelled from the
    weather and the fires upwind in the 3 days before; the fires' share is what disappears when the
    fires are set to zero.
@@ -175,7 +190,9 @@ findings in the [development log](docs/DEVLOG.md).
 
 ## Data credits
 
-NASA FIRMS (VIIRS S-NPP) · Open-Meteo / Copernicus ERA5 · geoBoundaries · OpenStreetMap
+NASA FIRMS (VIIRS S-NPP) · Open-Meteo / Copernicus ERA5 · geoBoundaries · village, block and
+tehsil boundaries from [datta07/INDIAN-SHAPEFILES](https://github.com/datta07/INDIAN-SHAPEFILES)
+(MIT; Census 2011 / LGD codes) · MapLibre GL JS (BSD-3) · Barlow and Noto Sans fonts (OFL) · OpenStreetMap
 contributors (basemap) · OpenAQ and the US Embassy New Delhi air-quality monitor · NASA/IBM
 Prithvi-EO-2.0 and HLS Burn Scars · Copernicus Sentinel-2 (Element 84 Earth Search on AWS).
 

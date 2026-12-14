@@ -2,6 +2,30 @@
 
 Decisions and findings, newest first. Each entry says what changed and why.
 
+
+## District-first dashboard (after an outside product review)
+
+The review's verdict: a strong model inside a dashboard built for ML reviewers. An officer could
+not pick their district, the riskiest list read "Tarn Taran, Punjab" seven times with no way to
+tell the rows apart, and the header showed PR-AUC. This pass rebuilt the dashboard around "where
+should I act today in my district?":
+
+- **Places.** Every forecast area now has a block, a tehsil and its villages, from Census/LGD
+  village boundaries (19,363 villages; 7 of 2,455 areas have none). Census tags such as "(237)"
+  and "(Part)" are stripped; serial numbers in block names ("Khadur-Sahib-10") too.
+- **Levels match the legend.** High is 35%+ (on the live 2026 season those areas burned 46% of the
+  time), Medium 20-35% (27%), Low 10-20%. An earlier draft used 20% for High and produced "50
+  high-risk areas, about 18 fires expected", which reads as a contradiction.
+- **Track record over metrics.** For Tarn Taran in the week to 22 Oct 2026, 50 of the 70 areas in
+  its daily top 10 had a fire within 3 days. That sentence builds more trust than a PR-AUC.
+- **Bulletins per district, in Punjabi too.** The number check now reads every language (it only
+  read English before), and the script check ignores place names, which stay in Latin script.
+- **Safety.** Approval needs a shared code (it was open to anyone); approved bulletins are flagged
+  when newer data arrives; unreported burns sit behind a research toggle that public servers
+  switch off.
+- **Field reports** start the feedback loop the project never had: they are the labels the
+  unreported-burns model needs and the evidence of use a deployment needs.
+
 ## 2026-10-26 (later): removed the scheme assistant; added Delhi smoke and unreported burns
 
 **Removed.** The scheme Q&A assistant (retrieval, reranker, GraphRAG, voice input, LoRA and DPO

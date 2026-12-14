@@ -63,6 +63,14 @@ FIRMS_AREA_DATED_URL = (
 OPEN_METEO_FORECAST_URL = "https://api.open-meteo.com/v1/forecast"  # recent days + forecast, no key
 LIVE_DIR = DATA_DIR / "live"  # live-season files, rebuilt by `python -m parali live` (not committed)
 LIVE_REFRESH_HOURS = float(os.environ.get("PARALI_LIVE_REFRESH_HOURS", "3"))
+# Basemap raster tiles for the dashboard. The default is OpenStreetMap's own tile server, which is
+# fine for a demo but its usage policy rules out production traffic: set a provider (MapTiler,
+# Stadia, Carto, or self-hosted tiles) for a real deployment.
+BASEMAP_TILES = os.environ.get("PARALI_TILES") or "https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+BASEMAP_ATTRIBUTION = (
+    os.environ.get("PARALI_TILES_ATTRIBUTION")
+    or '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+)
 SENTINEL_DIR = RAW_DIR / "sentinel2"  # 40 m study-area composites for possible unreported burns
 BOUNDARY_URLS = {
     "adm1": "https://github.com/wmgeolab/geoBoundaries/raw/9469f09/releaseData/gbOpen/IND/ADM1/"

@@ -13,7 +13,13 @@ import numpy as np
 import pandas as pd
 
 from parali import config
-from parali.app.explain import describe
+from parali.app.explain import describe, describe_all
+
+
+def whole(x: float) -> int:
+    """Round half up, the way people (and JavaScript) do: 17.5 -> 18, 16.5 -> 17."""
+    return int(np.floor(float(x) + 0.5))
+
 
 # Plain risk levels shown to officers (calibrated chance of a fire in the next 3 days); the
 # same bands as the map legend. On the live 2026 season, areas shown "high" burned 46% of the
@@ -332,10 +338,11 @@ class Store:
             **self.place(r.cell),
         }
 
-    def district_today(self, d: date, district: str) -> dict:
+    def district_today(self, d: date, district: str | None) -> dict:
         """The numbers an officer repeats in a meeting: risk areas by level, expected fires in the
-        next 3 days, fires on the day and in the 3 days before vs the 3 before that."""
-        cells = self.grid.index[self.grid["district"] == district]
+        next 3 days, fires on the day and in the 3 days before vs the 3 before that.
+        district=None: the whole study area."""
+        cells = self.grid.index[self.grid["district"] == district] if district else self.grid.index
         day = self.day(d)
         day = day[day["cell"].isin(cells)]
         levels = day["prob"].map(level).value_counts()
@@ -353,14 +360,15 @@ class Store:
         )
         return {
             "district": district,
-            "state": self.grid.loc[cells[0], "state"] if len(cells) else None,
+            "state": self.grid.loc[cells[0], "state"] if district and len(cells) else None,
             "date": d.isoformat(),
             "areas": int(len(cells)),
             "high": int(levels.get("high", 0)),
             "medium": int(levels.get("medium", 0)),
             "low": int(levels.get("low", 0)),
             # sum of calibrated probabilities = expected number of areas with a fire
-            "expected_fire_areas": int(round(float(day["prob"].sum()))),
+            # the same number district_summary and the bulletin quote
+            "expected_fire_areas": whole(day["prob"].astype("float64").sum()),
             "fires_today": int((f["acq_date"] == d).sum()),
             "fires_last_3d": last3,
             "fires_prev_3d": prev3,
@@ -415,6 +423,7 @@ class Store:
                     "value": value,
                     "shap": float(r[f"reason{k}_shap"]),
                     "text": describe(feat, value),
+                    "text_i18n": describe_all(feat, value),
                 }
             )
         history_start = d - timedelta(days=13)
@@ -426,7 +435,10 @@ class Store:
         counts = hist.groupby("acq_date").size()
         out.update(
             date=d.isoformat(),
-            all_villages=self.cell_places.get(cell, {}).get("villages", []),
+            village_points=[
+                {"name": v.village, "coordinates": [float(v.lon), float(v.lat)]}
+                for v in self.places[self.places["cell"] == cell].itertuples(index=False)
+            ],
             reasons=reasons,
             fires_next3_actual=None if pd.isna(r["fires_next3_count"]) else int(r["fires_next3_count"]),
             history=[
@@ -441,6 +453,7 @@ class Store:
 
     def district_summary(self, d: date) -> list[dict]:
         day = self.day(d).merge(self.grid[["district", "state"]], left_on="cell", right_index=True)
+        day = day.assign(prob=day["prob"].astype("float64"))
         g = (
             day.groupby(["district", "state"])
             .agg(
@@ -451,5 +464,6 @@ class Store:
             .reset_index()
             .sort_values("expected_fire_cells", ascending=False)
         )
+        g["expected_fire_areas"] = g["expected_fire_cells"].map(whole)
         g["expected_fire_cells"] = g["expected_fire_cells"].round(1)
         return g.to_dict(orient="records")

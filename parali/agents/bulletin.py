@@ -43,6 +43,7 @@ class DistrictAlert(BaseModel):
     state: str
     level: Level
     expected_fire_cells: float
+    expected_fire_areas: int = 0  # the whole number shown everywhere (dashboard, bulletin)
     high_risk_cells: int
     fires_last_3d: int
     fires_prev_3d: int
@@ -143,6 +144,7 @@ def analyst(state: State, n_districts: int = 5, cells_per_district: int = 2) -> 
                 state=row["state"],
                 level=_level(row["expected_fire_cells"], row["high_risk_cells"]),
                 expected_fire_cells=row["expected_fire_cells"],
+                expected_fire_areas=row["expected_fire_areas"],
                 high_risk_cells=row["high_risk_cells"],
                 fires_last_3d=int(last),
                 fires_prev_3d=int(prev),
@@ -191,7 +193,7 @@ def _template(d: date, focus: list[DistrictAlert]) -> tuple[Text, Text, Text]:
         f"{len(high)} district(s) on high alert for the next 3 days",
         summary=" ".join(
             f"{f.district} ({f.state}): {f.level} risk, "
-            f"about {round(f.expected_fire_cells)} areas likely to see fires; "
+            f"about {f.expected_fire_areas} areas likely to see fires; "
             f"{f.fires_last_3d} fires in the last 3 days ({f.trend})."
             for f in focus
         ),
@@ -206,7 +208,7 @@ def _template(d: date, focus: list[DistrictAlert]) -> tuple[Text, Text, Text]:
         f"अगले 3 दिनों के लिए {len(high)} ज़िले उच्च अलर्ट पर",
         summary=" ".join(
             f"{f.district}: जोखिम {LEVEL_HI[f.level]}, "
-            f"लगभग {round(f.expected_fire_cells)} क्षेत्रों में आग की संभावना; "
+            f"लगभग {f.expected_fire_areas} क्षेत्रों में आग की संभावना; "
             f"पिछले 3 दिनों में {f.fires_last_3d} आग की घटनाएँ (घटनाएँ {TREND_HI[f.trend]})।"
             for f in focus
         ),
@@ -221,7 +223,7 @@ def _template(d: date, focus: list[DistrictAlert]) -> tuple[Text, Text, Text]:
         f"ਅਗਲੇ 3 ਦਿਨਾਂ ਲਈ {len(high)} ਜ਼ਿਲ੍ਹੇ ਉੱਚ ਚੇਤਾਵਨੀ 'ਤੇ",
         summary=" ".join(
             f"{f.district}: ਖ਼ਤਰਾ {LEVEL_PA[f.level]}, "
-            f"ਲਗਭਗ {round(f.expected_fire_cells)} ਖੇਤਰਾਂ ਵਿੱਚ ਅੱਗ ਦੀ ਸੰਭਾਵਨਾ; "
+            f"ਲਗਭਗ {f.expected_fire_areas} ਖੇਤਰਾਂ ਵਿੱਚ ਅੱਗ ਦੀ ਸੰਭਾਵਨਾ; "
             f"ਪਿਛਲੇ 3 ਦਿਨਾਂ ਵਿੱਚ {f.fires_last_3d} ਅੱਗਾਂ (ਘਟਨਾਵਾਂ {TREND_PA[f.trend]})।"
             for f in focus
         ),
@@ -236,7 +238,7 @@ def _template(d: date, focus: list[DistrictAlert]) -> tuple[Text, Text, Text]:
 
 def _district_template(d: date, f: DistrictAlert, high_areas: int) -> tuple[Text, Text, Text]:
     """One district's bulletin: its level, expected fires and the blocks and villages to act on."""
-    exp = round(f.expected_fire_cells)
+    exp = f.expected_fire_areas
     en = Text(
         headline=f"{f.district}: {f.level} fire risk for the next 3 days; {high_areas} high-risk area(s)",
         summary=(
@@ -293,7 +295,7 @@ WRITER_PROMPT = (
 
 
 CELL_ID = re.compile(r"\b8[0-9a-f]{14}\b")
-UP = re.compile(r"increas|rising|rise|surg|बढ़|ਵੱਧ", re.IGNORECASE)
+UP = re.compile(r"increas|rising|rise|surg|बढ़|ਵੱਧ ਰਹ", re.IGNORECASE)  # not "ਸਭ ਤੋਂ ਵੱਧ" (most)
 DOWN = re.compile(r"decreas|falling|fall|declin|drop|घट|ਘੱਟ ਰਹ", re.IGNORECASE)
 
 
@@ -311,6 +313,14 @@ def consistency_problems(en: Text, hi: Text, focus: list[DistrictAlert], pa: Tex
     problems = []
     text_en, text_hi = _text(en), _text(hi)
     text_pa = _text(pa) if pa else ""
+    # place names are written in Latin script in every language: leave them out of the script check
+    names = {f.district for f in focus} | {f.state for f in focus}
+    names |= {n for f in focus for c in f.top_cells for n in [c.block, *c.villages] if n}
+    strip = (
+        re.compile("|".join(re.escape(n) for n in sorted(names, key=len, reverse=True))) if names else None
+    )
+    script_hi = strip.sub(" ", text_hi) if strip else text_hi
+    script_pa = strip.sub(" ", text_pa) if strip else text_pa
     if focus[0].district.lower() not in (en.headline + " " + en.summary).lower():
         problems.append("top district missing from English headline/summary")
     if any(CELL_ID.search(t) for t in (text_en, text_hi, text_pa)):
@@ -321,9 +331,9 @@ def consistency_problems(en: Text, hi: Text, focus: list[DistrictAlert], pa: Tex
             problems.append("says fires are rising, but no district is rising")
         if DOWN.search(text) and "falling" not in trends:
             problems.append("says fires are falling, but no district is falling")
-    if _script_share(text_hi, "\u0900", "\u097f") < 0.6:
+    if _script_share(script_hi, "\u0900", "\u097f") < 0.6:
         problems.append("Hindi text is not mostly Devanagari")
-    if pa is not None and _script_share(text_pa, "\u0a00", "\u0a7f") < 0.6:
+    if pa is not None and _script_share(script_pa, "\u0a00", "\u0a7f") < 0.6:
         problems.append("Punjabi text is not mostly Gurmukhi")
     return problems
 
@@ -352,7 +362,8 @@ def writer(state: State) -> State:
         high_areas = _store(d).district_today(d, district)["high"]
         en, hi, pa = _district_template(d, focus[0], high_areas)
         facts = json.dumps(
-            {"high_risk_areas": high_areas, "district": focus[0].model_dump()}, ensure_ascii=False
+            {"high_risk_areas": high_areas, "area_km2": 36, "days": 3, "district": focus[0].model_dump()},
+            ensure_ascii=False,
         )
     else:
         en, hi, pa = _template(d, focus)
