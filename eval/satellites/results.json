@@ -1,0 +1,92 @@
+{
+ "detections_per_season": {
+  "2019": {
+   "snpp": 49867,
+   "noaa20": 49957
+  },
+  "2020": {
+   "snpp": 76280,
+   "noaa20": 78080
+  },
+  "2021": {
+   "snpp": 84206,
+   "noaa20": 83678
+  },
+  "2022": {
+   "snpp": 49510,
+   "noaa20": 52928
+  },
+  "2023": {
+   "snpp": 33114,
+   "noaa20": 35743
+  },
+  "2024": {
+   "snpp": 10709,
+   "noaa20": 12240
+  },
+  "2025": {
+   "snpp": 5215,
+   "noaa20": 5418
+  }
+ },
+ "A_snpp": {
+  "model": {
+   "pr_auc": 0.266194152720007,
+   "roc_auc": 0.8491083042557226,
+   "precision_top10pct": 0.1618084473527662,
+   "fire_capture_top10pct": 0.36759230494499207,
+   "base_rate": 0.04939148576821817
+  },
+  "best_iteration": 263,
+  "best_rule": {
+   "pr_auc": 0.19105464932272448,
+   "roc_auc": 0.7475992895824373,
+   "precision_top10pct": 0.1458953004164188,
+   "fire_capture_top10pct": 0.3358379602432251,
+   "base_rate": 0.04939148576821817
+  }
+ },
+ "C_both_features_snpp_target": {
+  "model": {
+   "pr_auc": 0.2800469723523219,
+   "roc_auc": 0.8587063631419928,
+   "precision_top10pct": 0.17003767598651595,
+   "fire_capture_top10pct": 0.38516825437545776,
+   "base_rate": 0.04939148576821817
+  },
+  "best_iteration": 232,
+  "best_rule": {
+   "pr_auc": 0.22978995974487595,
+   "roc_auc": 0.7986178188927237,
+   "precision_top10pct": 0.1607674003569304,
+   "fire_capture_top10pct": 0.37177392840385437,
+   "base_rate": 0.04939148576821817
+  }
+ },
+ "B_both": {
+  "model": {
+   "pr_auc": 0.4143687731211323,
+   "roc_auc": 0.8580545404941697,
+   "precision_top10pct": 0.2674995042633353,
+   "fire_capture_top10pct": 0.3849571645259857,
+   "base_rate": 0.08392528935472654
+  },
+  "best_iteration": 392,
+  "best_rule": {
+   "pr_auc": 0.3403435774152812,
+   "roc_auc": 0.7932676652984016,
+   "precision_top10pct": 0.25148720999405116,
+   "fire_capture_top10pct": 0.3679197132587433,
+   "base_rate": 0.08392528935472654
+  }
+ },
+ "bootstrap_C_minus_A": {
+  "mean": 0.013698841769875321,
+  "ci95": [
+   0.009605938418289793,
+   0.0180202230312446
+  ],
+  "share_positive": 1.0,
+  "resamples": 1000
+ }
+}

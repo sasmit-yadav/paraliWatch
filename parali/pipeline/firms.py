@@ -47,9 +47,17 @@ def clean(df: pd.DataFrame, cells: set[str], start: date, end: date) -> pd.DataF
     return df[cols].reset_index(drop=True)
 
 
-def load_archive_year(year: int, cells: set[str]) -> pd.DataFrame:
-    url = config.FIRMS_ARCHIVE_URL.format(year=year)
-    path = download(url, config.RAW_DIR / "firms" / f"viirs-snpp_{year}_India.csv")
+# Yearly country archives per VIIRS satellite. S-NPP crosses at ~13:30 local time; NOAA-20
+# (JPSS-1) flies the same orbit about 50 minutes later, so it sees fires lit after S-NPP's pass.
+# FIRMS has no yearly archive for NOAA-21 yet.
+SATELLITES = {"snpp": "viirs-snpp", "noaa20": "viirs-jpss1"}
+
+
+def load_archive_year(year: int, cells: set[str], satellite: str = "snpp") -> pd.DataFrame:
+    name = SATELLITES[satellite]
+    url = config.FIRMS_ARCHIVE_URL.format(year=year).replace("viirs-snpp", name)
+    folder = "firms" if satellite == "snpp" else f"firms_{satellite}"
+    path = download(url, config.RAW_DIR / folder / f"{name}_{year}_India.csv")
     start, end = config.season_bounds(year)
     parts = []
     for chunk in pd.read_csv(path, usecols=lambda c: c in KEEP_COLS, chunksize=500_000):
