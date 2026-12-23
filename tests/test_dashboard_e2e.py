@@ -56,7 +56,10 @@ def test_dashboard_district_flow(base_url):
         page.wait_for_function(
             "d => location.search.includes(encodeURIComponent(d).replace(/%20/g, '+'))", arg=district
         )
-        assert district in page.locator("#today-title").text_content()
+        # the URL changes at once; the card follows when the day's data arrives
+        page.wait_for_function(
+            "d => document.querySelector('#today-title').textContent.includes(d)", arg=district
+        )
         assert "block" in page.locator("#act-list li:first-child .act-block").text_content().lower()
 
         page.locator("#act-list li:first-child button").click()
