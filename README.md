@@ -7,6 +7,8 @@ add** and what the next 3 days look like, flags **fields that look freshly burne
 where the fire satellite saw nothing**, writes a daily bulletin for district officers in English
 and Hindi, and exposes all of this as tools for AI assistants through an MCP server.
 
+**Live demo:** <https://parali.sasmit.me> (replay of the 2025 season).
+
 ![Dashboard: fire risk by hexagon, with the reasons for a selected cell](docs/images/dashboard.png)
 
 ## Why

@@ -1,0 +1,24 @@
+# Parali Watch on the shared Azure VM (887 MB RAM, next to two other apps). See README.md here.
+name: parali
+services:
+  app:
+    image: parali-watch:latest
+    restart: unless-stopped
+    environment:
+      PARALI_LIVE: "0" # replay of the 2025 season; the background rebuild needs more memory than this VM has
+      PARALI_RESEARCH_LAYERS: "0" # public deployment: hide the possible-unreported-burns layer
+      PARALI_PUBLIC_URL: https://parali.sasmit.me
+      OMP_NUM_THREADS: "1"
+      MALLOC_ARENA_MAX: "2"
+    ports:
+      - "127.0.0.1:8088:8000"
+    mem_limit: 420m # this app is the one stopped if memory runs out, not its neighbours
+    memswap_limit: 1200m
+    cpus: 1.0
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/api/meta', timeout=8)"]
+      interval: 60s
+      timeout: 10s
+      start_period: 90s
+    logging:
+      options: { max-size: 5m, max-file: "2" }
