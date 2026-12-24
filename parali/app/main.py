@@ -113,8 +113,14 @@ def research_layers() -> bool:
 @app.middleware("http")
 async def cache_headers(request: Request, call_next):
     response = await call_next(request)
-    if request.method == "GET" and response.status_code == 200 and request.url.path.startswith(CACHEABLE):
-        response.headers.setdefault("Cache-Control", f"public, max-age={_max_age(request)}")
+    if request.method == "GET" and response.status_code == 200:
+        path = request.url.path
+        if path == "/" or (path.startswith("/static/") and path.endswith((".css", ".js"))):
+            # The page, its styles and its scripts must come from the same release. Browsers keep
+            # them but ask first (ETag), or a new page is drawn with last hour's styles.
+            response.headers["Cache-Control"] = "no-cache"
+        elif path.startswith(CACHEABLE):
+            response.headers.setdefault("Cache-Control", f"public, max-age={_max_age(request)}")
     return response
 
 
@@ -435,4 +441,4 @@ def favicon() -> FileResponse:
 
 @app.get("/", include_in_schema=False)
 def index() -> FileResponse:
-    return FileResponse(STATIC / "index.html")
+    return FileResponse(STATIC / "index.html", headers={"Cache-Control": "no-cache"})

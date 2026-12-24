@@ -80,3 +80,14 @@ def test_page_uses_the_logo_and_every_brand_file_is_served():
     icons = [i["src"] for i in client.get("/static/brand/site.webmanifest").json()["icons"]]
     for path in [*files, *icons, "/favicon.ico"]:
         assert client.get(path).status_code == 200, path
+
+
+def test_page_styles_and_scripts_are_checked_for_a_new_release():
+    page = client.get("/")
+    files = re.findall(r'(?:href|src)="(/static/[^"]+\.(?:css|js)[^"]*)"', page.text)
+    assert len(files) >= 2
+    for response in [page, *map(client.get, files)]:
+        assert response.headers["cache-control"] == "no-cache"
+    css = client.get("/static/style.css")
+    again = client.get("/static/style.css", headers={"If-None-Match": css.headers["etag"]})
+    assert again.status_code == 304  # unchanged files are not downloaded again
