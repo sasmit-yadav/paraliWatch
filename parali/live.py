@@ -2,10 +2,11 @@
 
 The model is the same one evaluated on 2025; nothing is retrained. Each refresh:
 
-1. Fire points for this season so far from NASA FIRMS (VIIRS S-NPP near-real-time, the same
-   sensor the model was trained on; with PARALI_SATELLITES=snpp,noaa20 also NOAA-20, scored by
-   the model trained on both), in 5-day requests (the API's maximum). Needs a free key in
-   FIRMS_MAP_KEY (.env). Requests for windows older than a week are cached on disk.
+1. Fire points for this season so far from NASA FIRMS (VIIRS near-real-time), in 5-day requests
+   (the API's maximum). S-NPP, which the model was trained on, was switched off on 2 Nov 2026;
+   NOAA-20, the same sensor about 50 minutes later, takes over from the next day
+   (eval/satellites/STANDIN.md). Needs a free key in FIRMS_MAP_KEY (.env). Requests for windows
+   older than a week are cached on disk.
 2. Daily weather for the same days, plus the next three, from Open-Meteo's forecast API (free).
 3. Features for every cell and day of the season so far, built with exactly the same code as
    training (last year's and earlier seasons come from the archive).
@@ -19,10 +20,13 @@ Usage: python -m parali live            (the dashboard also refreshes in the bac
 
 from __future__ import annotations
 
+import hashlib
 import io
 import json
 import logging
 import os
+import subprocess
+import sys
 import time
 from datetime import date, datetime, timedelta, timezone
 
@@ -31,7 +35,7 @@ import pandas as pd
 
 from parali import config
 from parali.pipeline import build, firms
-from parali.pipeline.download import get
+from parali.pipeline.download import get, redact, split_for_forecast_api
 
 log = logging.getLogger(__name__)
 WINDOW = 5  # days per FIRMS request (API maximum)
@@ -80,8 +84,12 @@ def fetch_fires(year: int, cells: set[str], today: date, satellite: str = "snpp"
                 key=key, source=source, bbox=bbox, days=days, start=first.isoformat()
             )
             text = get(url).text
+            if settled and text.count("\n") < 2:
+                # FIRMS moves months that have been reprocessed from the near-real-time feed (_NRT)
+                # to the standard one (_SP); the old feed then answers with a header and no rows
+                text = get(url.replace("_NRT/", "_SP/")).text
             if not text.startswith("latitude"):
-                raise RuntimeError(f"FIRMS answered: {text[:200]}")
+                raise RuntimeError(f"FIRMS answered: {redact(text[:200])}")
             if settled:
                 path.write_text(text, encoding="utf-8")
         df = pd.read_csv(io.StringIO(text))
@@ -90,6 +98,51 @@ def fetch_fires(year: int, cells: set[str], today: date, satellite: str = "snpp"
     fires = pd.concat(parts, ignore_index=True) if parts else pd.DataFrame(columns=firms.KEEP_COLS + ["cell"])
     # overlapping requests can repeat a detection
     return fires.drop_duplicates(["latitude", "longitude", "acq_date", "acq_time"]).reset_index(drop=True)
+
+
+def season_fires(year: int, cells: set[str], today: date) -> tuple[pd.DataFrame, list[str]]:
+    """The season's fires from one satellite at a time: S-NPP up to its last day, NOAA-20 after it.
+    Returns the points and the satellites used."""
+    start, end = config.season_bounds(year)
+    end, handover = min(end, today), config.SNPP_LAST_DAY
+    parts, used = [], []
+    if start <= handover:
+        f = fetch_fires(year, cells, today, satellite="snpp")
+        parts.append(f[pd.to_datetime(f["acq_date"]).dt.date <= handover])
+        used.append("snpp")
+    if end > handover:
+        f = fetch_fires(year, cells, today, satellite="noaa20")
+        parts.append(f[pd.to_datetime(f["acq_date"]).dt.date > handover])
+        used.append("noaa20")
+    return pd.concat(parts, ignore_index=True), used
+
+
+def source_text(satellites: list[str], together: bool) -> str:
+    names = {"snpp": "S-NPP", "noaa20": "NOAA-20"}
+    if len(satellites) == 2 and not together:
+        what = f"S-NPP to {config.SNPP_LAST_DAY:%d %b}, then NOAA-20"
+    else:
+        what = " + ".join(names[s] for s in satellites)
+    return f"NASA FIRMS VIIRS {what}, NRT + Open-Meteo forecast API"
+
+
+def past_seasons(year: int) -> list[int]:
+    """Earlier seasons with data on disk: the training archive, and live seasons since then."""
+    return [y for y in range(config.YEARS[0], year) if y in config.YEARS or build.fires_path(y).exists()]
+
+
+def keep_season(year: int, fires: pd.DataFrame, weather: pd.DataFrame, today: date) -> None:
+    """Once a season is over and settled, keep it as history: next year's features compare each
+    cell with the year before."""
+    if season_over(year, today) and year not in config.YEARS:
+        for path, df in ((build.fires_path(year), fires), (build.weather_path(year), weather)):
+            path.parent.mkdir(parents=True, exist_ok=True)
+            df.to_parquet(path, index=False)
+
+
+def season_over(year: int, today: date) -> bool:
+    """A week after the last day: near-real-time data no longer changes by then."""
+    return today > config.season_bounds(year)[1] + timedelta(days=7)
 
 
 def fetch_weather(year: int, points: pd.DataFrame, today: date) -> pd.DataFrame:
@@ -108,15 +161,16 @@ def fetch_weather(year: int, points: pd.DataFrame, today: date) -> pd.DataFrame:
         cached = cached[cached["date"] <= settled_until]
         if not cached.empty:
             start = max(start, max(cached["date"]) + timedelta(days=1))
-    fresh = _fetch_weather_range(points, start, end)
-    out = fresh if cached is None or cached.empty else pd.concat([cached, fresh], ignore_index=True)
+    parts = [] if cached is None or cached.empty else [cached]
+    parts += [_fetch_weather_range(points, a, b, url) for url, a, b in split_for_forecast_api(start, end)]
+    out = pd.concat(parts, ignore_index=True)
     out = out.drop_duplicates(["wlat", "wlon", "date"], keep="last").sort_values(["date", "wlat", "wlon"])
     cache.parent.mkdir(parents=True, exist_ok=True)
     out[out["date"] <= settled_until].to_parquet(cache, index=False)
     return out.reset_index(drop=True)
 
 
-def _fetch_weather_range(points: pd.DataFrame, start: date, end: date) -> pd.DataFrame:
+def _fetch_weather_range(points: pd.DataFrame, start: date, end: date, url: str) -> pd.DataFrame:
     uniq = points[["wlat", "wlon"]].drop_duplicates().reset_index(drop=True)
     frames = []
     for i in range(0, len(uniq), 50):
@@ -129,7 +183,7 @@ def _fetch_weather_range(points: pd.DataFrame, start: date, end: date) -> pd.Dat
             "daily": ",".join(config.WEATHER_DAILY_VARS),
             "timezone": "Asia/Kolkata",
         }
-        payload = get(config.OPEN_METEO_FORECAST_URL, params=params).json()
+        payload = get(url, params=params).json()
         payload = payload if isinstance(payload, list) else [payload]
         for (wlat, wlon), loc in zip(batch[["wlat", "wlon"]].itertuples(index=False), payload, strict=True):
             daily = pd.DataFrame(loc["daily"])
@@ -174,19 +228,21 @@ def refresh(today: date | None = None) -> dict:
     grid = build.step_grid()
     cells = set(grid["cell"])
     t0 = time.time()
-    history = [y for y in config.YEARS if y < year]
+    history = past_seasons(year)
     missing = [y for y in history if not (build.fires_path(y).exists() and build.weather_path(y).exists())]
     if missing:  # features use earlier seasons (e.g. a cell's fires last year)
         raise RuntimeError(f"Live mode needs seasons {missing}: run `python -m parali data` once first.")
 
-    satellites = config.LIVE_SATELLITES
-    fires_now = fetch_fires(year, cells, today)  # S-NPP: the map dots, smoke and unreported burns
+    # The two-satellite model needs S-NPP and NOAA-20 on the same days, so it ends with S-NPP too.
+    together = "noaa20" in config.LIVE_SATELLITES and today <= config.SNPP_LAST_DAY
+    fires_now, satellites = season_fires(year, cells, today)  # map dots, smoke, unreported burns
     if fires_now.empty:
         raise RuntimeError(f"No fire data yet for the {year} season.")
     last_data = max(fires_now["acq_date"])  # NRT lags real time by a few hours
     model_dir = None
     features_now, history_fires = fires_now, build.load_fires(history)
-    if "noaa20" in satellites:
+    if together:
+        satellites = ["snpp", "noaa20"]
         # Two satellites: the features (and the outcomes it is scored on) count fires seen by either,
         # with the model trained the same way (models/noaa20/).
         from parali.forecast import satellites as sat
@@ -210,6 +266,8 @@ def refresh(today: date | None = None) -> dict:
     weather = pd.concat([build.load_weather(history), weather_now], ignore_index=True)
     panel = build_panel(fires, weather, grid, years=history + [year], only=year)
     panel = panel[panel["date"] <= pd.Timestamp(last_data)].reset_index(drop=True)
+    if panel.empty:
+        raise RuntimeError(f"The {year} season needs a week of data before its first forecast.")
     panel["date"] = pd.to_datetime(panel["date"]).dt.date
 
     booster = lgb.Booster(model_file=str(model_dir / "forecast.txt" if model_dir else MODEL_PATH))
@@ -223,27 +281,31 @@ def refresh(today: date | None = None) -> dict:
     panel.loc[panel["date"] > last_complete, "fires_next3_count"] = np.nan
 
     config.LIVE_DIR.mkdir(parents=True, exist_ok=True)
-    export.write_season(booster, panel, config.LIVE_DIR, year, features_now)
+    model_id = hashlib.sha256(booster.model_to_string().encode()).hexdigest()[:12]
+    old, old_file = meta() or {}, config.LIVE_DIR / f"forecast_{year}.parquet"
+    reuse = old.get("model_id") == model_id and old.get("season") == year and old_file.exists()
+    previous = pd.read_parquet(old_file) if reuse else None
+    export.write_season(booster, panel, config.LIVE_DIR, year, features_now, previous)
     for name in ("grid.parquet", "districts.geojson"):
         (config.LIVE_DIR / name).write_bytes((config.DEMO_DIR / name).read_bytes())
-    meta = {
+    info = {
         "season": year,
         "built_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "last_data_date": last_data.isoformat(),
         "last_complete_outcome": last_complete.isoformat(),
         "fire_points": int(len(features_now)),
-        "source": "NASA FIRMS VIIRS "
-        + (" + ".join({"snpp": "S-NPP", "noaa20": "NOAA-20"}[s] for s in satellites))
-        + " NRT + Open-Meteo forecast API",
+        "source": source_text(satellites, together),
         "satellites": satellites,
+        "model_id": model_id,
         "metrics": metrics,
         "build_seconds": round(time.time() - t0, 1),
     }
-    meta["smoke"] = _smoke(fires_now, last_data, grid, year)
-    meta["unreported"] = _unreported(fires_now, year, today)
-    (config.LIVE_DIR / "meta.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
-    log.info("live %s rebuilt in %.0f s (%d days)", year, meta["build_seconds"], panel["date"].nunique())
-    return meta
+    info["smoke"] = _smoke(fires_now, last_data, grid, year)
+    info["unreported"] = _unreported(fires_now, year, today)
+    keep_season(year, fires_now, weather_now, today)
+    (config.LIVE_DIR / "meta.json").write_text(json.dumps(info, indent=2), encoding="utf-8")
+    log.info("live %s rebuilt in %.0f s (%d days)", year, info["build_seconds"], panel["date"].nunique())
+    return info
 
 
 def _smoke(fires_now: pd.DataFrame, last_data: date, grid: pd.DataFrame, year: int) -> bool:
@@ -262,7 +324,10 @@ def _smoke(fires_now: pd.DataFrame, last_data: date, grid: pd.DataFrame, year: i
 
 def _unreported(fires_now: pd.DataFrame, year: int, today: date) -> bool:
     """Possible unreported burns in the study areas from the newest Sentinel-2 images. Optional:
-    needs rasterio and pystac-client; a failure never stops the fire forecast."""
+    needs rasterio and pystac-client; a failure never stops the fire forecast. Skipped where the
+    layer is hidden (PARALI_RESEARCH_LAYERS=0): the images are the heaviest part of a rebuild."""
+    if os.environ.get("PARALI_RESEARCH_LAYERS", "1") != "1":
+        return False
     try:
         from parali.detect import hidden
 
@@ -287,4 +352,21 @@ def stale() -> bool:
     if not m:
         return True
     built = datetime.fromisoformat(m["built_at"])
+    if m["season"] == current_season() and season_over(m["season"], built.date()):
+        return False  # finished and settled: nothing new until the next season starts
     return datetime.now(timezone.utc) - built > timedelta(hours=config.LIVE_REFRESH_HOURS)
+
+
+def refresh_in_child() -> None:
+    """Rebuild in a separate process, so the memory it needs is given back when it ends (the web
+    app runs on a small server). Raises with the last line of the error, without the key."""
+    done = subprocess.run(
+        [sys.executable, "-m", "parali", "live"],
+        cwd=config.ROOT,
+        capture_output=True,
+        text=True,
+        timeout=3600,
+    )
+    if done.returncode:
+        lines = done.stderr.strip().splitlines()
+        raise RuntimeError(redact(lines[-1]) if lines else f"live rebuild stopped ({done.returncode})")

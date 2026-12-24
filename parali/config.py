@@ -60,13 +60,17 @@ FIRMS_AREA_URL = "https://firms.modaps.eosdis.nasa.gov/api/area/csv/{key}/VIIRS_
 FIRMS_AREA_DATED_URL = (
     "https://firms.modaps.eosdis.nasa.gov/api/area/csv/{key}/{source}/{bbox}/{days}/{start}"
 )
-# Live mode's satellites: "snpp" (default, the production model) or "snpp,noaa20" (S-NPP plus
-# NOAA-20, ~50 minutes later), which uses models/noaa20/, trained on both satellites by
-# `python -m parali.forecast.satellites --save`.
+# Live mode's satellites up to SNPP_LAST_DAY: "snpp" (default, the production model) or
+# "snpp,noaa20" (S-NPP plus NOAA-20, ~50 minutes later), which uses models/noaa20/,
+# trained on both satellites by `python -m parali.forecast.satellites --save`.
 LIVE_SATELLITES = [s.strip() for s in (os.environ.get("PARALI_SATELLITES") or "snpp").split(",") if s.strip()]
 NRT_SOURCES = {"snpp": "VIIRS_SNPP_NRT", "noaa20": "VIIRS_NOAA20_NRT"}
+# S-NPP was switched off for good on 2 Nov 2026. Live mode uses NOAA-20 for the days after it
+# (eval/satellites/STANDIN.md).
+SNPP_LAST_DAY = date(2026, 11, 2)
 NOAA20_MODEL_DIR = MODELS_DIR / "noaa20"
 OPEN_METEO_FORECAST_URL = "https://api.open-meteo.com/v1/forecast"  # recent days + forecast, no key
+FORECAST_API_DAYS_BACK = 90  # it refuses requests starting more than 93 days ago; the archive has those
 LIVE_DIR = DATA_DIR / "live"  # live-season files, rebuilt by `python -m parali live` (not committed)
 LIVE_REFRESH_HOURS = float(os.environ.get("PARALI_LIVE_REFRESH_HOURS", "3"))
 # Basemap raster tiles for the dashboard. The default is OpenStreetMap's own tile server, which is

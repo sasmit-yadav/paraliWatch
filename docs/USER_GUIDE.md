@@ -116,7 +116,6 @@ Set these in `.env` (see `.env.example`):
 | Setting | What it does |
 | --- | --- |
 | `FIRMS_MAP_KEY` | Turns on live mode (free NASA key). The site updates every 3 hours |
-| `PARALI_SATELLITES=snpp,noaa20` | Live mode uses two satellites (more fires seen, better forecast) |
 | `PARALI_APPROVE_TOKEN` | The approval code for bulletins. Unset: approval is switched off |
 | `PARALI_FIELD_TOKEN` | A code for field reports. Unset: anyone with the link can report |
 | `PARALI_RESEARCH_LAYERS=0` | Hides "possible unreported burns". Do this on any public server |

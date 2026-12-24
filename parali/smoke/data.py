@@ -20,7 +20,7 @@ import numpy as np
 import pandas as pd
 
 from parali import config
-from parali.pipeline.download import get
+from parali.pipeline.download import get, split_for_forecast_api
 
 log = logging.getLogger(__name__)
 
@@ -99,8 +99,14 @@ def _daily(hourly: dict, prefix: str) -> pd.DataFrame:
 
 def fetch_weather(start: date, end: date, forecast: bool = False) -> pd.DataFrame:
     """Daily weather at the three points. forecast=False: ERA5 archive; True: forecast API (the last
-    ~3 months plus the next days)."""
-    url = config.OPEN_METEO_FORECAST_URL if forecast else config.OPEN_METEO_ARCHIVE_URL
+    ~3 months plus the next days), with the archive for anything older."""
+    if forecast:
+        parts = [_weather_range(url, a, b) for url, a, b in split_for_forecast_api(start, end)]
+        return pd.concat(parts)
+    return _weather_range(config.OPEN_METEO_ARCHIVE_URL, start, end)
+
+
+def _weather_range(url: str, start: date, end: date) -> pd.DataFrame:
     params = {
         "latitude": ",".join(str(p[0]) for p in POINTS.values()),
         "longitude": ",".join(str(p[1]) for p in POINTS.values()),

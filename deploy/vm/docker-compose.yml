@@ -5,11 +5,20 @@ services:
     image: parali-watch:latest
     restart: unless-stopped
     environment:
-      PARALI_LIVE: "0" # replay of the 2025 season; the background rebuild needs more memory than this VM has
+      # Live season, rebuilt every 3 hours while a season runs. Needs FIRMS_MAP_KEY in ~/parali/.env;
+      # without it the app serves the last build in ./data/live.
+      PARALI_LIVE: "1"
+      FIRMS_MAP_KEY: ${FIRMS_MAP_KEY:-}
       PARALI_RESEARCH_LAYERS: "0" # public deployment: hide the possible-unreported-burns layer
       PARALI_PUBLIC_URL: https://parali.sasmit.me
       OMP_NUM_THREADS: "1"
       MALLOC_ARENA_MAX: "2"
+    volumes: # kept when the container is replaced
+      - ./data/live:/app/data/live # the season being served
+      - ./data/raw:/app/data/raw # download cache
+      - ./data/processed:/app/data/processed # earlier seasons, needed for the features
+      - ./data/ops:/app/data/ops # field reports
+      - ./data/bulletins:/app/data/bulletins
     ports:
       - "127.0.0.1:8088:8000"
     mem_limit: 420m # this app is the one stopped if memory runs out, not its neighbours

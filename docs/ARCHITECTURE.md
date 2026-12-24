@@ -38,7 +38,7 @@ NASA FIRMS NRT (live) ──────────────> parali/live �
 | `parali/forecast/satellites.py` | S-NPP vs S-NPP + NOAA-20 comparison; `--save` trains the two-satellite live model (`models/noaa20/`) |
 | `parali/forecast/wheat.py` | Wheat-residue season (1 Apr - 31 May) model with NASA POWER weather (`models/wheat/`) |
 | `parali/forecast/challengers.py` | LambdaRank, CatBoost and random forest against production LightGBM |
-| `parali/live.py` | Live mode: this season's fires (FIRMS near-real-time, S-NPP or S-NPP + NOAA-20) and weather (Open-Meteo forecast) -> same features -> saved model -> `data/live/`, scored as outcomes arrive |
+| `parali/live.py` | Live mode: this season's fires (FIRMS near-real-time, S-NPP to 2 Nov 2026, then NOAA-20) and weather (Open-Meteo forecast) -> same features -> saved model -> `data/live/`, scored as outcomes arrive |
 | `parali/app/seasons.py` | Which season to serve: the live one (rebuilt in the background) or the 2025 replay |
 | `parali/app/` | FastAPI API; risk levels, district view, track record, place names (`store.py`); reasons in EN/HI/PA (`explain.py`); the district-first dashboard (`static/`: ES modules, self-hosted MapLibre and fonts) |
 | `parali/smoke/` | Delhi PM2.5 from weather + wind-weighted upwind fires; fires' share; live outlook ([Smoke](SMOKE.md)) |

@@ -3,7 +3,20 @@
 Decisions and findings, newest first. Each entry says what changed and why.
 
 
+## Live data after S-NPP
 
+- **What was wrong.** The live season had stopped at 2 November 2026 without an error. NOAA switched
+  S-NPP off that day, and FIRMS keeps answering its feed with a header and no rows.
+- **NOAA-20 takes over** from 3 November, one satellite per day. Replayed on 2024 and 2025 with the saved
+  model, this costs nothing (2025: 0.266 either way). The two-satellite model is not used after that
+  date, because it needs both.
+- **The whole 2026 season** is now scored: PR-AUC 0.324 against 0.231 for the best rule.
+- **Old weather.** Open-Meteo's forecast API refuses days more than about three months back, which broke the
+  Delhi smoke rebuild late in the season. Older days now come from its archive.
+- **Key in errors.** FIRMS puts the key in the URL, and the last live error is public at
+  `/api/live/status`. The key is now removed from every message.
+- **Small server.** Rebuilds run in their own process, reuse unchanged explanations (138 s to 16 s on
+  a laptop) and stop between seasons, so the public site can run live mode.
 
 ## Evening fires (GK2A)
 

@@ -35,7 +35,9 @@
 - [x] Wheat season experiment ([results](../eval/wheat/RESULTS.md)): 2025 wheat-season detections were 3.4x the paddy season's; wheat model PR-AUC 0.527, paddy model as-is 0.530, best rule 0.461. Model saved in `models/wheat/`; dashboard support still open
 
 - [x] Benchmark of LambdaRank, CatBoost and random forest on one and two satellites ([results](../eval/challengers/RESULTS.md)): LightGBM on two satellites chosen on 2024
-- [x] Live mode can use S-NPP + NOAA-20 (`PARALI_SATELLITES=snpp,noaa20`); switch on after a live rebuild with a FIRMS key
+- [x] Live mode can use S-NPP + NOAA-20 (`PARALI_SATELLITES=snpp,noaa20`), up to 2 Nov 2026
+- [x] S-NPP was switched off on 2 Nov 2026: NOAA-20 takes over in live mode ([replayed on 2024 and 2025](../eval/satellites/STANDIN.md))
+- [ ] NOAA-20 + NOAA-21 as the two-satellite model, once NOAA-21 has seasons to train and test on
 - [ ] Serve the wheat season in the dashboard (the model is in `models/wheat/`)
 
 ## Phase 1 follow-ups

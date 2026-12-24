@@ -45,14 +45,16 @@ def _live_updates() -> None:
             if live.stale():
                 LIVE_STATUS.update(state="updating", error=None)
                 try:
-                    live.refresh()
+                    live.refresh_in_child()
                     LIVE_STATUS["state"] = "ok"
                 except Exception as exc:  # network or data problems: keep serving the last build
                     logging.getLogger(__name__).warning("live refresh failed: %s", exc)
                     LIVE_STATUS.update(state="error", error=str(exc)[:300])
             else:
                 LIVE_STATUS["state"] = "ok"
-            time.sleep(600)  # check every 10 minutes; refresh() only runs when the data is stale
+            # check every 10 minutes (a rebuild only runs when the data is stale); after a failure wait
+            # an hour, e.g. in the first week of a season, when there is nothing to forecast from yet
+            time.sleep(3600 if LIVE_STATUS["state"] == "error" else 600)
 
     threading.Thread(target=loop, daemon=True).start()
 

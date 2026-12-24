@@ -40,7 +40,7 @@ Without a key nothing changes: the dashboard shows the 2025 replay as before.
 ## 2. What one rebuild does
 
 ```
-NASA FIRMS (VIIRS S-NPP, near-real-time)      Open-Meteo forecast API
+NASA FIRMS (VIIRS, near-real-time)            Open-Meteo forecast API
   fire points, 15 Sep -> today                  daily weather, 15 Sep -> today + 3 days
   in 5-day requests (the API's maximum)          (no key needed)
               \                                  /
@@ -57,8 +57,8 @@ NASA FIRMS (VIIRS S-NPP, near-real-time)      Open-Meteo forecast API
 
 Details worth knowing:
 
-- **Same sensor as training.** The model learned from VIIRS S-NPP fire counts. Live mode uses the
-  near-real-time version of the same product, so a "fire" means the same thing in both.
+- **Same sensor as training.** The model learned from VIIRS fire counts. Live mode uses the
+  near-real-time version of the same product (section 4c says from which satellite).
 - **Same feature code.** `build_panel` is the function that built the training data. The only
   change is `only=year`, which skips building the other seasons (faster; the result is
   identical).
@@ -87,19 +87,21 @@ exists, so with satellite data up to day *L*:
 Each rebuild scores the completed days against the best simple rule (fires in and around the
 cell over the last 3 days), with the same metric code as the 2025 test.
 
-**2026 so far** (data to 25 Oct, 31 scored days, 22 Sep - 22 Oct):
+**2026, the whole season** (82 scored days, 22 Sep - 12 Dec, 5,944 fire points):
 
 | Method | PR-AUC | Fire capture @10% |
 | --- | --- | --- |
-| Parali Watch | **0.227** | **72.6%** |
-| Best simple rule | 0.144 | 54.7% |
-| Base rate (share of cell-days with a fire) | 0.019 | |
+| Parali Watch | **0.324** | **44.0%** |
+| Best simple rule | 0.231 | 37.6% |
+| Base rate (share of cell-days with a fire) | 0.054 | |
+
+The satellite changed during this season (section 4c). The model's PR-AUC was 0.315 on the 42 days up
+to the change and 0.329 on the 40 days after it.
 
 Read this carefully:
 
-- These numbers are **not comparable with the 2025 test** (0.266 PR-AUC, 36.8% capture). A partial
-  season early in October has few fires, packed into a few districts (Tarn Taran and Amritsar
-  have half of the 843 fire points so far). Ranking the top 10% of cells is easier then, so capture is high.
+- These numbers are **not directly comparable with the 2025 test** (0.266 PR-AUC, 36.8% capture): the
+  share of cell-days with a fire differs, and PR-AUC moves with it.
 - What *is* comparable is the gap to the simple rule on the same days. The model is ahead of the
   rule again, by a similar or larger margin than in 2025. That is the useful signal: the advantage holds on a
   season the model has never seen, while it happens.
@@ -139,25 +141,30 @@ In the browser:
 
 Both are optional: if a source is down, the fire forecast still updates.
 
-## 4c. Two satellites (S-NPP + NOAA-20)
+## 4c. Which satellite
 
-NOAA-20 carries the same VIIRS sensor as S-NPP and passes about 50 minutes later, so it sees fires
-lit after S-NPP's pass. On the unseen 2025 season, adding its detections lifted PR-AUC from 0.266
-to 0.280 for the same target (day-bootstrap 95% interval +0.010 to +0.018;
-[results](../eval/satellites/RESULTS.md)).
+The model learned from S-NPP. [NOAA switched S-NPP off for good on 2 November 2026](https://www.nesdis.noaa.gov/news/update-4-cessation-of-suomi-national-polar-orbiting-partnership-s-npp-data-users-november-02-2026-1540-utc-and-decommissioning-issued-november-2-2026-1800-utc),
+in the middle of the season. NOAA-20 carries the same VIIRS sensor and passes about 50 minutes later,
+so live mode uses S-NPP up to 2 November 2026 and NOAA-20 from the next day: one satellite per day, as
+in training. `meta.json` records `satellites`, and the badge's source text names both.
 
-To use both in live mode:
+Replayed on finished seasons, with nothing retrained, the swap costs nothing: on 2025 the model scores
+0.266 PR-AUC with S-NPP, 0.266 when NOAA-20 takes over on 3 November and 0.282 with NOAA-20 all season,
+ahead of the simple rule each time ([results](../eval/satellites/STANDIN.md)).
 
-1. `python -m parali.forecast.satellites --save` once: downloads the NOAA-20 yearly archives
-   (FIRMS `viirs-jpss1`, ~340 MB) and trains `models/noaa20/` on both satellites (features and
-   target). 2025: PR-AUC 0.414 against 0.340 for its best simple rule.
-2. `PARALI_SATELLITES=snpp,noaa20` in `.env`, then `python -m parali live`.
+**Two satellites at once** (`PARALI_SATELLITES=snpp,noaa20`, model in `models/noaa20/`) scored better
+still on 2025 ([results](../eval/satellites/RESULTS.md)), but needs S-NPP, so it stops with it. NOAA-20
+with NOAA-21 would be its successor; NOAA-21 has no yearly archive to train or test on yet.
 
-Each rebuild then also pulls `VIIRS_NOAA20_NRT`, counts fires seen by either satellite (features,
-map dots, outcomes), and scores with the two-satellite model. Smoke and unreported burns keep
-S-NPP, which they were trained on. `meta.json` records `satellites`. Tested end to end offline in
-`tests/test_live_satellites.py`. The default stays `snpp` until a live season has been rebuilt
-with both.
+## 4d. Between seasons
+
+A season is rebuilt until a week after its last day (15 December). After that its data no longer
+changes, so the site keeps showing it and stops rebuilding. The finished season's fires and weather are
+kept in `data/processed/`, because next year's features compare each area with the year before. The new
+season starts by itself on 15 September; its first forecast appears after a week of data.
+
+Explaining every forecast (SHAP) takes most of a full build, about two minutes for a whole season.
+A rebuild reuses the reasons of areas and days that did not change, and takes about 15 seconds.
 
 ## 5. Limits
 

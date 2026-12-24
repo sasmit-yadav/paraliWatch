@@ -9,7 +9,7 @@ add** and what the next 3 days look like, flags **fields that look freshly burne
 where the fire satellite saw nothing**, writes a daily bulletin for district officers in English
 and Hindi, and exposes all of this as tools for AI assistants through an MCP server.
 
-**Live demo:** <https://parali.sasmit.me> (replay of the 2025 season).
+**Live demo:** <https://parali.sasmit.me> (the 2026 season, with the 2025 test season as a replay).
 
 ![Dashboard: today in Sangrur district, where to act first, and the fire-risk map](docs/images/dashboard.png)
 
@@ -160,7 +160,7 @@ bash deploy/huggingface/deploy.sh <hf-user>/<space>   # public demo (see docs/OP
 uv run python -m parali data    # downloads ~330 MB of FIRMS archives, boundaries, weather (~5 min)
 uv run python -m parali train   # trains, evaluates, writes eval/ and data/demo/ (~2 min)
 uv run python -m parali.pipeline.places   # village/block/tehsil names per area -> data/demo/places.parquet
-uv run pytest                   # 78 tests (model tests skip unless the optional groups are installed)
+uv run pytest                   # 86 tests (model tests skip unless the optional groups are installed)
 ```
 
 ## How it works
