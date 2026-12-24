@@ -25,7 +25,7 @@ Code: [`parali/live.py`](../parali/live.py) (build) and
 3. Live mode builds on the archive of earlier seasons (features such as "fires in this cell on
    the same days last year"). If you have not already, run `uv run python -m parali data` once.
 4. `uv run python -m parali serve`. The app builds the live season in the background (about 2
-   minutes), then rebuilds it every 3 hours. To build it by hand: `uv run python -m parali live`.
+   minutes), then rebuilds it every 3 hours while the season runs. To build it by hand: `uv run python -m parali live`.
 
 Without a key nothing changes: the dashboard shows the 2025 replay as before.
 
@@ -105,8 +105,10 @@ Read this carefully:
 - What *is* comparable is the gap to the simple rule on the same days. The model is ahead of the
   rule again, by a similar or larger margin than in 2025. That is the useful signal: the advantage holds on a
   season the model has never seen, while it happens.
-- The numbers change with every rebuild. The dashboard shows the current ones, with the number
-  of scored days.
+- **The probabilities ran a little low in 2026.** Areas given 35% or more (41% on average) had a fire in
+  48% of cases; areas given 20-35% (26% on average) in 35%. The ranking is unaffected.
+- During a season the numbers change with every rebuild. The dashboard shows the current ones, with the
+  number of scored days.
 
 ---
 
@@ -182,6 +184,9 @@ A rebuild reuses the reasons of areas and days that did not change, and takes ab
 ---
 
 ## 6. Hosting
+
+The public site runs live mode on a small VM: setup, deploys, the key and troubleshooting are in the
+[server guide](../deploy/vm/README.md).
 
 On Hugging Face Spaces, add `FIRMS_MAP_KEY` as a Space **secret** (Settings -> Variables and
 secrets). Never put it in the repository. The Space needs the archive of earlier seasons for

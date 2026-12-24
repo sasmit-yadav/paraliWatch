@@ -55,12 +55,14 @@ Say it in this order. Each step has one decision worth defending.
 | Model vs best rule (bootstrap, 2024) | +0.112 PR-AUC, 95% CI +0.067 to +0.157 |
 | Fires detected per season | 84,206 (2021) -> 5,215 (2025) |
 | Night share of detections | 0.2% (2021) -> 8.1% (2025) |
-| Live 2026 so far (31 scored days to 22 Oct) | PR-AUC 0.227 vs best rule 0.144; capture@10% 72.6% vs 54.7% |
+| Live 2026, whole season (82 scored days to 12 Dec) | PR-AUC 0.324 vs best rule 0.231; capture@10% 44.0% vs 37.6% |
+| S-NPP switched off 2 Nov 2026, NOAA-20 instead (replayed on 2025, no retraining) | PR-AUC 0.266 either way; 0.282 with NOAA-20 all season |
+| Live rebuild after the first | 138 s -> 16 s on a laptop; 30 s and 287 MB on the 887 MB server |
 | Adding NOAA-20 detections (2025, same target) | PR-AUC 0.266 -> 0.280; day-bootstrap 95% CI +0.010 to +0.018 |
 | Wheat season 2025 (1 Apr - 31 May) | 17,636 detections, 3.4x the paddy season's 5,215 |
 | Wheat model on 2025 | PR-AUC 0.527 vs best rule 0.461; paddy model as it is 0.530 |
 | Track record, Tarn Taran, week to 22 Oct 2026 | 50 of 70 flagged areas had a fire within 3 days |
-| High-risk areas (35%+), live 2026 | 46% had a fire within 3 days (calibration holds on live data) |
+| High-risk areas (35%+), live 2026 | 48% of 2,592 had a fire within 3 days (mean forecast 41%: a little low) |
 | Village names joined to the grid | 19,363 villages in 2,448 of 2,455 cells |
 
 ## 4. The decisions interviewers probe, with answers
@@ -369,12 +371,12 @@ with a complete, untouched test.
 **Q: How do you evaluate a season that hasn't finished?**
 A forecast for day d is about d+1..d+3, so its label exists only once data for d+3 does. Days up
 to (last data - 3) are scored; the last three are shown as "not known yet" rather than as zero
-fires, which would be a silent label error. 2026 so far: 0.227 vs 0.144 PR-AUC against the best
+fires, which would be a silent label error. The whole of 2026: 0.324 vs 0.231 PR-AUC against the best
 simple rule.
 
-**Q: 72.6% capture in 2026 vs 36.8% in 2025: did the model get better?**
-No, and I would not claim that. Early October fires are few and concentrated (two districts have
-half of them), so ranking the top 10% is easier. The comparable signal is the margin over the
+**Q: PR-AUC 0.324 in 2026 vs 0.266 in 2025: did the model get better?**
+No, and I would not claim that. It is the same model. PR-AUC moves with how common fires are, and
+2026 had slightly more (5.4% of cell-days against 4.9%). The comparable signal is the margin over the
 rule on the same days, which held. That is the online-evaluation habit: compare against a
 baseline on identical data, not against last year's headline.
 
@@ -382,11 +384,36 @@ baseline on identical data, not against last year's headline.
 API limits (FIRMS allows 5 days per request: windowed fetches, caching of settled windows),
 outages (keep serving the last good build and expose the error), and caches (build-versioned
 URLs so browsers never show an old forecast as new). The key is a secret in `.env` or a Space
-secret, never in git.
+secret, never in git. And the one I did not expect: the satellite itself (next question).
+
+**Q: Tell me about something that failed silently.**
+The live season stopped at 2 November 2026 and nothing reported an error. NOAA had switched off
+S-NPP, the satellite my model learned from, and NASA's API kept answering politely with a header and
+no rows. I checked every satellite's last date, then asked whether NOAA-20, the same sensor 50 minutes
+later, could replace it. I did not assume so: I replayed 2024 and 2025 as if S-NPP had stopped, with
+the saved model, and the score held (0.266 either way on 2025). Only then did I switch.
+*Lesson:* "no error" is not "working"; watch the date of the newest data, not just the status code.
+
+**Q: Why not use the two-satellite model you had already trained?**
+It scores better, but it needs both satellites on the same days, and one of them no longer exists. A
+model fed half its input would see half the fires. One satellite in place of one satellite keeps the
+counts comparable with training.
+
+**Q: How do you run this on a server with 887 MB of RAM next to two other apps?**
+I measured first: nearly all of a rebuild was SHAP explanations for days that had not changed. Now a
+rebuild explains only changed rows, which gives the identical file (I compared them) in 16 seconds
+instead of 138. It runs in its own process so the memory is given back, the container has a hard limit,
+and it stops between seasons.
+
+**Q: What did testing on the real server find?**
+A bug no test on my laptop could show. `git archive` on Windows had changed the line ends of the model
+file, and LightGBM on Linux could not read it. The site looked fine, because it serves precomputed
+files; the first rebuild of the next season would have failed. The model files are now marked as
+binary in `.gitattributes`, with a test.
 
 ## 9c. December 2026: from a model to a product
 
-Four stories, each with the skill it shows. Tell them as problem -> what I did -> number.
+Five stories, each with the skill it shows. Tell them as problem -> what I did -> number.
 
 1. **Product judgement.** An outside review found the dashboard was built for ML reviewers: the
    header showed PR-AUC to district officers, and the "highest risk" list read "Tarn Taran,
@@ -403,8 +430,9 @@ Four stories, each with the skill it shows. Tell them as problem -> what I did -
 3. **A controlled experiment.** "Does a second satellite help?" NOAA-20 passes ~50 minutes after
    S-NPP. Same target, same settings, only the input data changes: PR-AUC 0.266 -> 0.280, and a
    paired bootstrap over test days keeps the gain between +0.010 and +0.018. I did not ship it to
-   production at once: live mode needs the NOAA-20 feed and a rebuilt live season. *Knowing when
-   not to ship* is the point of this story.
+   production at once, and in November S-NPP was switched off, so a model that needs both could
+   not have kept running. *Knowing when not to ship* is the point of this story; section 9b has the
+   sequel.
 4. **A finding about the world.** Extending the pipeline to the wheat season showed that in 2025
    satellites saw 3.4x as many fires in April-May as in the paddy season everyone talks about.
    The paddy model transfers as it is (PR-AUC 0.530 vs best rule 0.461). Careful phrasing: these
@@ -422,6 +450,13 @@ one, and the field-report button is how real use would be measured. Never overcl
 LambdaRank, CatBoost and random forest on one and two satellites
 ([challengers](../eval/challengers/RESULTS.md)). The gains came from data (the second satellite),
 not from swapping algorithms.
+
+5. **A release that broke for returning visitors.** After a new logo went live, my own check in a clean
+   browser looked right, but anyone who had visited before saw the logo fill the screen: their browser
+   drew the new page with the old stylesheet it had saved. I reproduced it with the old file, then fixed
+   the cause (page, styles and scripts are now checked with the server on every visit) and the damage
+   (the images carry their real size, so the page survives without its stylesheet). *Lesson:* test an
+   update as someone who had the old version open.
 
 ## 10. Questions to ask back
 

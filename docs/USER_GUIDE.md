@@ -28,7 +28,9 @@ replace the fire-point alerts state remote-sensing centres send for field verifi
   page's link. *All districts* shows the whole region.
 - **Satellite data to [date]:** how fresh the data is. If the data is old or the last update
   failed, a **yellow banner** says so: check before acting.
-- **Live / replay:** *Live* is the current season. *Replay* is a finished season (2025) shown day
+- **"The burning season ended on [date]":** between seasons (after 15 December) the site shows the last
+  forecast of the season that finished. New forecasts start about 22 September.
+- **Live / replay:** *Live* is the current season, or the last one between seasons. *Replay* is a finished season (2025) shown day
   by day with what really happened, for training and checking.
 - **EN / हिं / ਪੰ:** English, Hindi or Punjabi for the whole screen, the reasons and the bulletin.
   Village and block names stay in English letters.
@@ -84,7 +86,7 @@ share is a rough estimate: weather explains most of Delhi's pollution.
 
 ### Accuracy
 
-How well the forecast did: on the current season so far (live) or on the unseen 2025 season
+How well the forecast did: on the live season so far or on the unseen 2025 season
 (replay), compared with the best simple rule a person could apply.
 
 ### Map
@@ -115,7 +117,7 @@ Set these in `.env` (see `.env.example`):
 
 | Setting | What it does |
 | --- | --- |
-| `FIRMS_MAP_KEY` | Turns on live mode (free NASA key). The site updates every 3 hours |
+| `FIRMS_MAP_KEY` | Turns on live mode (free NASA key). During a season the site updates every 3 hours |
 | `PARALI_APPROVE_TOKEN` | The approval code for bulletins. Unset: approval is switched off |
 | `PARALI_FIELD_TOKEN` | A code for field reports. Unset: anyone with the link can report |
 | `PARALI_RESEARCH_LAYERS=0` | Hides "possible unreported burns". Do this on any public server |
@@ -132,13 +134,16 @@ bot; the chat id is shown by Telegram's `getUpdates` for the bot. Test with
 `PARALI_NOTIFY_DRAFTS=1`.
 
 **Field reports so far:** `GET /api/field-report?district=<name>`, or the count under *Track
-record*. They are stored in `data/ops/field_reports.db`.
+record*. They are stored in `data/ops/field_reports.db`. On the public server that file survives an
+update of the site; copy it somewhere safe now and then ([server guide](../deploy/vm/README.md#backup)).
 
 ## Questions people ask
 
 - **"The list says High but nothing burned."** On the live 2026 season, about half of the
   High-risk areas had a fire within 3 days. The other half did not: a forecast is a chance, not a
   certainty. The track record shows how it does in your district.
+- **"The map is almost empty."** Outside October and November few areas are at risk. To see a busy day,
+  go to early November with the date bar.
 - **"A field burned but the area was not on the list."** The forecast only knows fires a satellite
   detects, and satellites pass over at fixed times. Report it with *Already burned*: those reports
   are exactly what improves it.

@@ -36,6 +36,8 @@ NASA FIRMS NRT (live) ──────────────> parali/live �
 | `parali/forecast/report.py` | Writes `eval/RESULTS.md` and `eval/metrics.json` |
 | `parali/forecast/export.py` | Writes the demo files the dashboard reads |
 | `parali/forecast/satellites.py` | S-NPP vs S-NPP + NOAA-20 comparison; `--save` trains the two-satellite live model (`models/noaa20/`) |
+| `parali/forecast/standin.py` | NOAA-20 in place of S-NPP, replayed on 2024 and 2025 with the saved model |
+| `parali/forecast/evening.py`, `parali/detect/geostationary*.py` | Evening fires from the GK2A geostationary satellite, and whether they help the forecast (experiments) |
 | `parali/forecast/wheat.py` | Wheat-residue season (1 Apr - 31 May) model with NASA POWER weather (`models/wheat/`) |
 | `parali/forecast/challengers.py` | LambdaRank, CatBoost and random forest against production LightGBM |
 | `parali/live.py` | Live mode: this season's fires (FIRMS near-real-time, S-NPP to 2 Nov 2026, then NOAA-20) and weather (Open-Meteo forecast) -> same features -> saved model -> `data/live/`, scored as outcomes arrive |
@@ -52,6 +54,7 @@ NASA FIRMS NRT (live) ──────────────> parali/live �
 | `parali/detect/` | Sentinel-2 access, Prithvi-EO-2.0 and U-Net burn-scar models, training, bootstrap comparison, Punjab check |
 | `parali/ops/tracking.py` | MLflow tracking, model registry, champion/challenger rule |
 | `parali/ops/drift.py` | Feature, prediction, label and calibration drift per season and per week |
+| `deploy/vm/` | Settings and guide of the public server ([server guide](../deploy/vm/README.md)) |
 | `deploy/huggingface/` | Space card and deploy script for a public demo |
 
 ## API
@@ -91,14 +94,18 @@ replay. See [Live mode](LIVE.md).
 - **Matrices, not group-bys:** each season is a cells x days array, so rolling and neighbour sums
   are vectorised; building 1.2 million rows takes ~15 seconds.
 - **Raw score for ranking, calibrated probability for display:** see `docs/MODEL_SELECTION.md`.
-- **Vanilla JavaScript dashboard:** one HTML file, one script, MapLibre from a CDN; nothing to
-  build. A framework can come later if the interface grows.
+- **Vanilla JavaScript dashboard:** one HTML file and a few ES modules; MapLibre and the fonts are
+  served by the app. Nothing to build. A framework can come later if the interface grows.
+- **Precomputed forecasts:** the app serves files. A rebuild runs in its own process and swaps them, so
+  the site stays up and a failed rebuild changes nothing.
+- **Browser caching:** data URLs carry the build time and can be cached; the page, styles and scripts are
+  checked on every visit, so all three always come from the same release.
 
 ## Dashboard design
 
 The dashboard is a dark, high-contrast "control room" layout. The visual language is inspired
 by NVIDIA's product pages: near-black surfaces, one lime accent colour, bold condensed uppercase
-type and thin rules. It is a general look, not a copy: no logos, no brand assets, our own icon.
+type and thin rules. It is a general look, not a copy: the [logo and icons](BRAND.md) are our own.
 
 - **Colour has one job each.** The lime accent marks interface state only: the selected day,
   the selected cell, the active tab, buttons and focus. Risk uses a single orange ramp, brighter
@@ -125,5 +132,5 @@ type and thin rules. It is a general look, not a copy: no logos, no brand assets
 - **Phone layout:** under 900 px the map and timeline come first, the tabs below, and the
   legend leaves the map.
 
-Plain HTML, CSS and JavaScript, three files and no build step. Fonts: Barlow and Barlow
-Condensed (Google Fonts, SIL Open Font Licence).
+Plain HTML, CSS and JavaScript modules, no build step. Fonts: Barlow and Barlow Condensed (SIL Open
+Font Licence), served by the app.

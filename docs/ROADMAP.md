@@ -37,6 +37,8 @@
 - [x] Benchmark of LambdaRank, CatBoost and random forest on one and two satellites ([results](../eval/challengers/RESULTS.md)): LightGBM on two satellites chosen on 2024
 - [x] Live mode can use S-NPP + NOAA-20 (`PARALI_SATELLITES=snpp,noaa20`), up to 2 Nov 2026
 - [x] S-NPP was switched off on 2 Nov 2026: NOAA-20 takes over in live mode ([replayed on 2024 and 2025](../eval/satellites/STANDIN.md))
+- [ ] Alert when the newest satellite day stops moving during a season
+- [ ] Before September 2027: retrain with 2025 (and 2026) added, and check calibration, which ran low in 2026
 - [ ] NOAA-20 + NOAA-21 as the two-satellite model, once NOAA-21 has seasons to train and test on
 - [ ] Serve the wheat season in the dashboard (the model is in `models/wheat/`)
 
@@ -49,6 +51,9 @@
 - [ ] Separate forecasts for day +1, +2, +3
 - [ ] Conformal intervals on each cell's probability
 - [x] Deploy demo mode to Hugging Face Spaces (script ready: `deploy/huggingface/deploy.sh`)
+
+- [x] Live mode on the public site ([server guide](../deploy/vm/README.md)); needs the NASA key on the server before 15 Sep 2027
+- [ ] Dashboard about 1024 px wide (tablets): the timeline text runs ~60 px past the edge
 
 ## Phase 3 follow-ups
 

@@ -30,10 +30,12 @@ forward-looking, explained risk map at ~36 km2 resolution.
 *Fire capture @10%: if officials watched only the 10% of cells ranked highest each day, the share
 of the next 3 days' fires they would cover.*
 
-**Live 2026 season:** with a free NASA key the same model forecasts the season happening now from
-today's satellite data, and scores itself as outcomes come in. So far (31 days to 22 Oct) it beats
-the best simple rule again: PR-AUC 0.227 vs 0.144. Partial-season numbers are not comparable with
-the 2025 table; see [Live mode](docs/LIVE.md). Full results: [`eval/RESULTS.md`](eval/RESULTS.md).
+**Live 2026 season:** the same model, not retrained, ran on this season's satellite data and scored
+itself as outcomes came in. Over the whole season (82 days to 12 Dec) it beat the best simple rule:
+PR-AUC 0.324 vs 0.231, and 44.0% vs 37.6% of fires caught in the top 10% of areas. The satellite it
+learned from was switched off mid-season; NOAA-20 took over without a loss. Seasons differ in how much
+burns, so compare each with its own rule, not with 2025; see [Live mode](docs/LIVE.md). Full results:
+[`eval/RESULTS.md`](eval/RESULTS.md).
 How the model was chosen (7 model families, bootstrap tests, ablation):
 [`docs/MODEL_SELECTION.md`](docs/MODEL_SELECTION.md).
 
@@ -117,6 +119,7 @@ Other commands:
 uv run python -m parali bulletin 2025-11-07
 uv run python -m parali notify --dry-run                # daily district bulletins by Telegram / email
 uv run python -m parali.forecast.satellites            # NOAA-20 experiment (downloads ~340 MB)
+uv run python -m parali.forecast.standin               # NOAA-20 in place of S-NPP, replayed on 2024 and 2025
 uv run python -m parali.forecast.wheat                 # wheat-season model (downloads ~330 MB)
 uv run python -m parali.forecast.challengers           # LambdaRank, CatBoost, random forest vs LightGBM
 uv run python -m parali mcp                            # MCP server over stdio
@@ -125,7 +128,8 @@ uv run python -m parali unreported fetch --year 2025   # Sentinel-2 images of th
 uv run python -m parali unreported train               # train + evaluate the unreported-burn model
 ```
 
-Or with Docker: `docker compose up --build`.
+Or with Docker: `docker compose up --build`. How the public site is run, updated and rolled back:
+[server guide](deploy/vm/README.md).
 
 **Running it for real officials** (all optional, in `.env`; see `.env.example`):
 
@@ -197,7 +201,8 @@ Architecture: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 - The 2025 test season was much quieter than the training seasons.
 - Weather adds little because training used observed weather; live mode uses forecast weather
   for the coming days, a small mismatch.
-- Live mode does not learn from the current season; it is scored on it.
+- Live mode does not learn from the current season; it is scored on it. In 2026 the probabilities ran
+  a little low: of the areas given 20-35%, 35% had a fire.
 - Delhi smoke: weather explains most of the day-to-day change; the fires' share is a range, not a
   measurement, and peaks are under-predicted. One monitor, not a city average.
 - Unreported burns: no ground truth. Ploughed fields can look like burned ones at 40 m, so the

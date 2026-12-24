@@ -3,6 +3,19 @@
 Decisions and findings, newest first. Each entry says what changed and why.
 
 
+## Logo, and two bugs only the live site showed
+
+- **Logo.** Redrawn as SVG from the picture and put in the header, tab icon, home-screen icons, share card,
+  printed pages and docs ([files and colours](BRAND.md)). Printed pages lost their black margins.
+- **Huge logo for returning visitors.** Their browsers drew the new page with the saved old stylesheet,
+  so the images fell back to their drawing size (1,800 px). A clean browser did not show it. The page,
+  styles and scripts now carry `no-cache`, and the images their real size.
+- **Model unreadable on the server.** `git archive` on Windows rewrote the model's line ends as CRLF;
+  LightGBM on Linux stops at "Model format error". The site served precomputed files, so only a trial
+  rebuild on the server showed it. `models/**/*.txt` is now `-text` in `.gitattributes`.
+- **Field reports and deploys.** Reports lived inside the container and were lost with it. Data folders
+  are now mounted from the server's disk.
+
 ## Live data after S-NPP
 
 - **What was wrong.** The live season had stopped at 2 November 2026 without an error. NOAA switched

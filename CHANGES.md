@@ -97,11 +97,22 @@ research layers are off). The MCP `daily_bulletin` tool takes a district too.
 
 Tests: 60 (55 run by default).
 
+## Third round: 24 December 2026
+
+| Item | Result |
+| --- | --- |
+| Evening fires (GK2A, 2023-2025) | Large fires now burn after the daytime VIIRS passes: 76% of afternoon large-fire pixels came after 15:00 in 2023, 99% in 2024 and 2025. They add nothing to the forecast, so production is unchanged. `eval/geostationary/SEASON.md`, `eval/evening/RESULTS.md` |
+| Logo | Header, icons, share card, print, docs. `docs/BRAND.md` |
+| Live data | Stuck at 2 Nov 2026 because S-NPP was switched off. NOAA-20 takes over; replayed on 2025 with no loss. The 2026 season is complete: PR-AUC 0.324 vs 0.231 for the rule. `docs/LIVE.md`, `eval/satellites/STANDIN.md` |
+| Public site | Shows the live season instead of only the 2025 replay, and rebuilds by itself during a season once the NASA key is on the server. `deploy/vm/README.md` |
+| Fixed | Old styles with a new page; the FIRMS key in public error messages; model files broken by Windows line ends; field reports lost on every deploy; Delhi smoke failing late in the season; black margins in print |
+
+Tests: 87 (82 run by default).
+
 ## Not done here (needs new data or real users)
 
 - Harvest progress as a model feature (Sentinel-2): a multi-hour data pull on a proper machine.
-- Switching production to S-NPP + NOAA-20 and serving the wheat season in the dashboard: both need
-  a live rebuild with your FIRMS key.
+- Serving the wheat season in the dashboard.
 - WhatsApp Business delivery (needs a Meta business account and an approved template).
 - Hindi and Punjabi spellings of village names (no public source has them).
 - Using field reports in evaluation: the storage and form are in place; the reports themselves

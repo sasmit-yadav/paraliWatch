@@ -49,13 +49,14 @@ Open-Meteo ERA5 ──────►│ pipeline/weather.py  daily weather per 
 
 ## 1. Settings and command line
 
-### `config.py` (112 lines): every setting in one place
+### `config.py` (130 lines): every setting in one place
 
 - **Paths:** `DATA_DIR`, `RAW_DIR` (downloads, overridable with `PARALI_CACHE`),
   `PROCESSED_DIR`, `DEMO_DIR`, `LIVE_DIR`, `MODELS_DIR`, `EVAL_DIR`, `SENTINEL_DIR`.
 - **Study area:** `STATES`, `BBOX = (73.8, 27.6, 77.7, 32.6)`, `H3_RES = 6`.
 - **Time:** `YEARS = 2019..2025`, season `SEASON_START = (9, 15)` to `SEASON_END = (12, 15)`,
   `HORIZON_DAYS = 3`, split `TRAIN_YEARS 2020-23 / VALID_YEARS 2024 / TEST_YEARS 2025`.
+- **Satellites:** `SNPP_LAST_DAY` (when NOAA-20 takes over), `LIVE_SATELLITES`, `NRT_SOURCES`.
 - **Sources:** FIRMS archive and area-API URLs, Open-Meteo archive and forecast URLs,
   geoBoundaries URLs (pinned to a commit so the data can't change underneath).
 - **Optional LLM** for the bulletin (`PARALI_LLM_*`, `PARALI_BULLETIN_LLM`) and **MLflow** settings.
@@ -87,10 +88,14 @@ Imports are inside each `cmd_*` function so `serve` doesn't load heavy libraries
 
 ## 2. Data pipeline (`pipeline/`)
 
-### `download.py` (47 lines)
+### `download.py` (70 lines)
 
 - `get(url, params)`: HTTP GET with **exponential backoff** on network errors, 429 and 5xx
   (waits 5 s, 10 s, 20 s… and 60 s+ on rate limits), fails fast on other 4xx.
+- `redact(text)`: takes the FIRMS key out of any message. The key is part of the request URL, errors
+  quote URLs, and the last live error is shown publicly at `/api/live/status`.
+- `split_for_forecast_api(start, end)`: Open-Meteo's forecast API refuses days more than ~3 months
+  back, so older days go to its archive. Used by live weather and the Delhi smoke.
 - `download(url, dest)`: streams a big file to disk once (via a `.part` file renamed at the end,
   so a crash never leaves a half file that looks complete); later calls reuse it.
 
@@ -220,12 +225,21 @@ ties (a step function), which would scramble rankings; the raw score keeps the o
 Writes `eval/metrics.json` and the readable `eval/RESULTS.md`: model vs baselines, by state,
 calibration table, fire counts per season.
 
-### `export.py` (70 lines)
+### `export.py` (109 lines)
 
-- `write_season(booster, frame, out_dir, year, fires)`: writes `forecast_<year>.parquet` (raw,
-  calibrated probability, top-3 reasons with SHAP values and the feature values behind them,
+- `write_season(booster, frame, out_dir, year, fires, previous)`: writes `forecast_<year>.parquet`
+  (raw, calibrated probability, top-3 reasons with SHAP values and the feature values behind them,
   actual next-3-day count) and `fires_<year>.parquet`. Used by both training and live mode.
+- `_reuse_reasons()`: with the previous build given, only rows whose score or shown values changed are
+  explained again. SHAP is most of the work: a live rebuild fell from 138 to 16 seconds, with an
+  identical file.
 - `from_saved_model()`: re-export without retraining.
+
+### `satellites.py` (244 lines) and `standin.py` (118 lines)
+
+- `satellites.py`: does *adding* NOAA-20 help? Three models, same settings, only the fire data differs.
+- `standin.py`: can NOAA-20 *replace* S-NPP? No training: the saved model scores 2024 and 2025 replayed as
+  if S-NPP had stopped on 2 November, and with NOAA-20 all season (`eval/satellites/STANDIN.md`).
 
 ### `compare.py` (333 lines): model selection
 
@@ -283,10 +297,11 @@ days"); `describe(feature, value)` fills the value and handles "fire detected to
 ### `main.py` (295 lines): FastAPI
 
 - **Lifespan:** `_live_updates()` starts a background thread if `FIRMS_MAP_KEY` is set: every 10
-  minutes it rebuilds when the last build is older than 3 hours; errors are recorded in
-  `LIVE_STATUS` and the last good build keeps serving.
+  minutes it rebuilds, in a separate process, when the last build is older than 3 hours; errors are
+  recorded in `LIVE_STATUS`, retried after an hour, and the last good build keeps serving.
 - **Middleware:** GZip (risk map 517 KB → 77 KB); `cache_headers` sets `Cache-Control` (1 h for the
-  replay or versioned live URLs, 2 min for unversioned live ones, `/api/meta` never cached).
+  replay or versioned live URLs, 2 min for unversioned live ones, `/api/meta` never cached). The page, styles and scripts get
+  `no-cache`: browsers keep them but ask first, so a new page is never drawn with old styles.
 - **Helpers:** `_season()` → 404 for unknown seasons; `_parse_day()` → 400 for bad dates, 404 for
   dates outside the season.
 - **Endpoints:** `health`, `live/status`, `meta` (now with data `freshness`, `approval_enabled`,
@@ -299,6 +314,7 @@ days"); `describe(feature, value)` fills the value and handles "fire detected to
 
 ### `static/` (~1,800 lines): the dashboard
 
+- **brand/:** logo, icons and share card ([Logo and brand](BRAND.md)).
 - **index.html:** header (brand, district picker, data freshness, Live/replay, EN/हिं/ਪੰ), a
   warning banner, a List/Map switch for phones, the panel (My district, Bulletin, Delhi air,
   Accuracy), the timeline bar, the map and a collapsible legend with the research layer inside.
@@ -322,18 +338,21 @@ if offline support and more screens arrive.
 
 ---
 
-## 6. Live mode (`live.py`, 243 lines)
+## 6. Live mode (`live.py`, 372 lines)
 
 | Function | What it does |
 | --- | --- |
 | `current_season(today)` | the season in progress (or the last one before 15 Sep) |
 | `windows(start, end, 5)` | splits the season into 5-day requests (FIRMS API maximum) |
-| `fetch_fires(year, cells, today)` | downloads each window; caches windows older than a week ("settled") |
-| `fetch_weather(...)` | Open-Meteo forecast API: season so far + 3 days ahead |
+| `fetch_fires(year, cells, today, satellite)` | downloads each window; caches windows older than a week ("settled"); asks the reprocessed feed (`_SP`) when the live one has dropped old months |
+| `season_fires(year, cells, today)` | one satellite per day: S-NPP to `config.SNPP_LAST_DAY` (2 Nov 2026), NOAA-20 after |
+| `fetch_weather(...)` | Open-Meteo: season so far + 3 days ahead |
 | `score(frame, last_complete)` | scores days whose 3-day outcome is complete, vs the best rule |
 | `refresh(today)` | the full rebuild: fires → weather → `build_panel(only=year)` → predict + calibrate → blank out unknown outcomes → `write_season` → smoke → unreported → `meta.json` |
+| `refresh_in_child()` | runs `python -m parali live` as a separate process, so its memory is given back; used by the app |
 | `_smoke()`, `_unreported()` | optional steps wrapped in `try`, so they never stop the forecast |
-| `meta()`, `stale()` | read the build info; older than `PARALI_LIVE_REFRESH_HOURS`? |
+| `past_seasons()`, `keep_season()` | a finished live season is saved to `data/processed/` and becomes history for the next |
+| `meta()`, `stale()`, `season_over()` | build info; older than `PARALI_LIVE_REFRESH_HOURS`? A season finished for a week is never stale |
 
 *Key detail:* `last_complete = last_data − 3 days`; later days get `NaN` outcomes so the UI says
 "not known yet" instead of a misleading 0.
@@ -471,7 +490,7 @@ Eight MCP tools: `available_dates`, `get_risk`, `explain_cell`, `get_fires`, `di
 
 ---
 
-## 11. Tests (`tests/`, 40 tests)
+## 11. Tests (`tests/`, 87 tests)
 
 | File | What it proves |
 | --- | --- |
@@ -479,8 +498,13 @@ Eight MCP tools: `available_dates`, `get_risk`, `explain_cell`, `get_fires`, `di
 | `test_firms.py` | cleaning keeps only confident vegetation fires in area and season |
 | `test_metrics.py` | fire capture counts correctly; perfect ranking scores 1 |
 | `test_explain.py` | sentence templates |
-| `test_api.py` | meta, risk, top, bad inputs (400/404), dashboard, bulletin, timeline |
+| `test_api.py` | meta, risk, top, bad inputs (400/404), dashboard, bulletin, timeline, every logo file served, page and styles checked for a new release |
 | `test_live.py` | 5-day windows, season switch date, live served first with replay still available, null outcomes |
+| `test_live_handover.py` | NOAA-20 takes over the day after S-NPP, old months and old weather come from the archives, the key never reaches an error, no rebuild between seasons, a finished season becomes history, unchanged reasons are reused, model files keep their line ends |
+| `test_live_satellites.py` | a full rebuild offline on 2025 data, with one and with two satellites |
+| `test_district.py`, `test_dashboard_e2e.py` | the district view; the page in a real browser |
+| `test_geostationary.py`, `test_evening.py` | GK2A fire detection and the evening-fire test |
+| `test_notify.py` | daily messages |
 | `test_agents.py` | bulletin workflow, approval, MCP tools, rejecting fluent-but-wrong text and invented numbers |
 | `test_smoke.py` | wind alignment 1 vs 0, 3-day window, share zero without fires, API |
 | `test_unreported.py` | burn vs harvest pixel rule, 400 m blocks, block features, distance to detections, API |
@@ -499,6 +523,8 @@ Eight MCP tools: `available_dates`, `get_risk`, `explain_cell`, `get_fires`, `di
   eval; writable `data/` for non-root users; runs `parali serve` on port 8000.
 - `docker-compose.yml`: one service.
 - `.github/workflows/ci.yml`: `uv sync --frozen`, ruff lint + format check, pytest.
+- `deploy/vm/`: settings and [guide](../deploy/vm/README.md) of the public server.
+- `.gitattributes`: model files keep their line ends (LightGBM on Linux cannot read CRLF).
 - `deploy/huggingface/`: Space card and `deploy.sh` (copies tracked files to a Space repo).
 - `.env.example`: `FIRMS_MAP_KEY`, refresh settings; `.env` is git-ignored.
 
@@ -532,7 +558,8 @@ scored once on 2025 → `report.write` → `export.run`.
 → `explain.describe` → JSON → details card.
 
 **C. The live map updates**
-Background thread → `live.stale()` → `live.refresh()` → FIRMS in 5-day windows → Open-Meteo →
+Background thread → `live.stale()` → `live.refresh_in_child()` → `refresh()` → FIRMS in 5-day windows
+(S-NPP, then NOAA-20) → Open-Meteo →
 `build_panel(only=2026)` → booster + calibrator → `write_season` → smoke → unreported →
 `meta.json` → `seasons.live_store()` notices the new `built_at` → browser's `refreshLive()` sees a
 new version and reloads.

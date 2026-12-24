@@ -11,8 +11,10 @@
 | [Architecture](ARCHITECTURE.md) | Packages, API endpoints, design choices |
 | [Data](DATA.md) | Sources, licences, what each is used for |
 | [Model selection](MODEL_SELECTION.md) | Model families, bootstrap tests, calibration, NOAA-20, wheat season, challengers |
-| [Live mode](LIVE.md) | Forecasting the current season; one or two satellites |
+| [Live mode](LIVE.md) | Forecasting the current season; which satellite, what happens between seasons |
 | [Agents and MCP](AGENTS_AND_MCP.md) | Bulletins (EN/HI/PA, per district, checks), MCP in plain words and setup |
+| [Server guide](../deploy/vm/README.md) | Running the public site: setup, deploy, going back, the NASA key, backup, what to check when something is wrong |
+| [Logo and brand](BRAND.md) | Every logo file, what it is for, colours, rules when changing it |
 | [Operations](OPS.md) | MLflow, drift, field reports, access control, daily push, Docker, deployment |
 | [Smoke](SMOKE.md) | How much of Delhi's PM2.5 the fires add |
 | [Unreported burns](HIDDEN_FIRES.md) | Sentinel-2 burns the fire satellite missed (research layer) |
@@ -22,6 +24,7 @@
 | [Changes, December 2026](../CHANGES.md) | Everything changed after the product review |
 
 Results: [`eval/RESULTS.md`](../eval/RESULTS.md) (forecast), [`eval/satellites/`](../eval/satellites/RESULTS.md)
-(NOAA-20), [`eval/geostationary/`](../eval/geostationary/SEASON.md) (evening fires, GK2A), [`eval/evening/`](../eval/evening/RESULTS.md) (evening fires in the forecast),
+(NOAA-20 added), [`eval/satellites/STANDIN.md`](../eval/satellites/STANDIN.md) (NOAA-20 instead of S-NPP),
+[`eval/geostationary/`](../eval/geostationary/SEASON.md) (evening fires, GK2A), [`eval/evening/`](../eval/evening/RESULTS.md) (evening fires in the forecast),
 [`eval/wheat/`](../eval/wheat/RESULTS.md) (wheat season),
 [`eval/challengers/`](../eval/challengers/RESULTS.md) (LambdaRank, CatBoost, random forest).

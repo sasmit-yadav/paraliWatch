@@ -10,6 +10,7 @@ trustworthy after it ships, and how to deploy it. Each section answers four ques
 | Drift monitoring | `python -m parali drift [season ...]` | `parali/ops/drift.py` |
 | Live refresh + online scoring | background thread in the app; `python -m parali live` | `parali/live.py` |
 | Container | `docker compose up` | `Dockerfile` |
+| Public site (parali.sasmit.me) | [server guide](../deploy/vm/README.md) | `deploy/vm/` |
 | Public demo | `bash deploy/huggingface/deploy.sh <user>/<space>` | `deploy/huggingface/` |
 
 Install the optional tracking dependency with `uv sync --group ops` (MLflow). Everything else
@@ -200,8 +201,11 @@ Live mode ([details](LIVE.md)) is the operational loop the rest of this document
 
 - **Scheduled refresh:** a background thread in the app checks every 10 minutes and rebuilds the
   live season when the last build is older than `PARALI_LIVE_REFRESH_HOURS` (3). A failed
-  rebuild (network, NASA outage) is logged and shown at `/api/live/status`; the last good build
-  keeps being served.
+  rebuild (network, NASA outage) is logged, shown at `/api/live/status` without the key, and retried
+  after an hour; the last good build keeps being served. Between seasons nothing is rebuilt.
+- **A feed can end without an error.** FIRMS answered with no rows after S-NPP was switched off on
+  2 November 2026, and the live season stood still. The date to watch is `last_data_date`, not the
+  state. Nothing alerts on it yet.
 - **Online evaluation:** each rebuild scores the days whose outcome is complete against the best
   simple rule. This is the live version of the offline test, and the number to watch for drift:
   if the model ever falls behind the rule for a sustained period, retraining is due.
@@ -217,5 +221,7 @@ Live mode ([details](LIVE.md)) is the operational loop the rest of this document
 - **Alerts.** Drift and latency are reports, not notifications. Next would be a scheduled job
   (cron or GitHub Actions) running `python -m parali drift` weekly during the season and posting
   to a channel when an action other than "none" appears.
+- **An alert when `last_data_date` stops moving** during a season (see section 8).
+- **A backup of field reports** from the server; today it is a manual copy.
 - **A/B testing.** The champion/challenger rule compares models offline. Comparing them on a live
   season would need both scored side by side on the same days.
