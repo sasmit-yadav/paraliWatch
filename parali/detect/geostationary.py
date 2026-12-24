@@ -257,11 +257,11 @@ def study_pixels():
     return np.where(np.isin(ids, list(cells)), ids, "").reshape(rows.shape)
 
 
-def viirs() -> pd.DataFrame:
-    """S-NPP and NOAA-20 detections of the seven days, with crop pixels and a UTC timestamp."""
+def viirs(year: int = 2025) -> pd.DataFrame:
+    """S-NPP and NOAA-20 detections of one season, with crop pixels and a UTC timestamp."""
     frames = []
     for sat, folder in (("S-NPP", "fires"), ("NOAA-20", "fires_noaa20")):
-        f = pd.read_parquet(config.PROCESSED_DIR / folder / "2025.parquet")
+        f = pd.read_parquet(config.PROCESSED_DIR / folder / f"{year}.parquet")
         frames.append(f.assign(sat=sat))
     f = pd.concat(frames, ignore_index=True)
     f["acq_date"] = pd.to_datetime(f["acq_date"])

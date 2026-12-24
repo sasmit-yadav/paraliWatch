@@ -140,9 +140,16 @@ features that push the risk up most, with their values, and turn them into sente
 
 Daytime fire detections fell ~17x between 2021 and 2025, while night detections roughly doubled
 and rose from 0.2% to 8.1% of all detections. The satellite passes around 13:30, so this fits some
-burning moving to times the satellite doesn't see. My data can't separate real reduction from a
-timing shift, so I state that the model predicts *detected* fires, and I plan to add geostationary
-satellites that observe every 15-30 minutes.
+burning moving to times the satellite doesn't see. I tested that with GK2A, a geostationary
+satellite that looks every 10 minutes. Between 12:00 and 18:00, 76% of the large-fire pixels came
+after 15:00 in 2023, and 99% in 2024 and 2025, after the daytime VIIRS passes. So the fall in VIIRS
+counts is not an equal fall in burning. It sees only large fires and says nothing about why, so I
+don't claim how much total burning changed ([results](../eval/geostationary/SEASON.md)).
+
+*Follow-up, "how do you know it isn't an artefact?"* My first run failed its own control days: cloud
+edges looked like fires. They were colder than the ground around them, which a fire can't be, so I
+added one rule, chosen on the control days only, and used it unchanged on the other two years. I also
+added fires of known power to real images: the detector finds them equally well at every hour.
 
 ### "How would you deploy and maintain it?"
 
@@ -156,7 +163,7 @@ champion/challenger rule, and drift is monitored per season and per week (sectio
 ### "What would you do with more time?"
 
 1. Forecast weather (next 3 days) as features.
-2. Geostationary fire data to cover the timing blind spot.
+2. Evening fires from the geostationary satellite in the live forecast.
 3. Separate day +1/+2/+3 forecasts and confidence intervals (conformal prediction).
 4. Evaluate on more seasons as they come in, especially a busy one.
 

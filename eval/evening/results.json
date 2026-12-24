@@ -1,0 +1,161 @@
+{
+ "q1_viirs_target": {
+  "without_evening": {
+   "pr_auc": 0.2800469723523219,
+   "roc_auc": 0.8587063631419928,
+   "precision_top10pct": 0.17003767598651595,
+   "fire_capture_top10pct": 0.38516825437545776,
+   "base_rate": 0.04939148576821817,
+   "trees": 232
+  },
+  "with_evening": {
+   "pr_auc": 0.28030130397722985,
+   "roc_auc": 0.858752840050947,
+   "precision_top10pct": 0.17048383898473132,
+   "fire_capture_top10pct": 0.386932373046875,
+   "base_rate": 0.04939148576821817,
+   "trees": 231
+  },
+  "difference": {
+   "mean": 0.00021130875980505918,
+   "ci95": [
+    -0.0006373020794142689,
+    0.0010211838509414108
+   ],
+   "share_positive": 0.698,
+   "resamples": 1000
+  }
+ },
+ "q2_evening_target": {
+  "viirs": {
+   "pr_auc": 0.1417959148820763,
+   "roc_auc": 0.9196197156701804,
+   "precision_top10pct": 0.06119337979094076,
+   "fire_capture_top10pct": 0.41136422753334045,
+   "base_rate": 0.015376782077393075
+  },
+  "rule_viirs": {
+   "pr_auc": 0.11599618759596536,
+   "roc_auc": 0.8793919141197646,
+   "precision_top10pct": 0.05524099883855981,
+   "fire_capture_top10pct": 0.40874573588371277,
+   "base_rate": 0.015376782077393075
+  },
+  "rule_evening": {
+   "pr_auc": 0.3276428019527784,
+   "roc_auc": 0.8578373564218783,
+   "precision_top10pct": 0.09872241579558652,
+   "fire_capture_top10pct": 0.7232259511947632,
+   "base_rate": 0.015376782077393075
+  },
+  "eve_viirs_features": {
+   "pr_auc": 0.05702877290791021,
+   "roc_auc": 0.6977984742748174,
+   "precision_top10pct": 0.05023228803716608,
+   "fire_capture_top10pct": 0.3194553554058075,
+   "base_rate": 0.015376782077393075
+  },
+  "eve_all_features": {
+   "pr_auc": 0.212212294650454,
+   "roc_auc": 0.9529429051601244,
+   "precision_top10pct": 0.08427700348432056,
+   "fire_capture_top10pct": 0.5477873682975769,
+   "base_rate": 0.015376782077393075
+  },
+  "trees": [
+   4,
+   210
+  ],
+  "all_features_minus_viirs_forecast": {
+   "mean": 0.07133217037022113,
+   "ci95": [
+    0.037759744789926934,
+    0.1033879522169844
+   ],
+   "share_positive": 1.0,
+   "resamples": 1000
+  },
+  "all_features_minus_viirs_features": {
+   "mean": 0.1547679431347408,
+   "ci95": [
+    0.12062582158254395,
+    0.18255444401440715
+   ],
+   "share_positive": 1.0,
+   "resamples": 1000
+  },
+  "rule_evening_minus_viirs_forecast": {
+   "mean": 0.18699640187392902,
+   "ci95": [
+    0.13837802045059475,
+    0.23491799481316364
+   ],
+   "share_positive": 1.0,
+   "resamples": 1000
+  },
+  "rule_evening_minus_all_features": {
+   "mean": 0.1156642315037079,
+   "ci95": [
+    0.07554395114760593,
+    0.16429523641663416
+   ],
+   "share_positive": 1.0,
+   "resamples": 1000
+  },
+  "rules_by_year": {
+   "2023": {
+    "rule_viirs": {
+     "pr_auc": 0.04512672849201136,
+     "roc_auc": 0.9126978826527036,
+     "precision_top10pct": 0.027801974448315912,
+     "fire_capture_top10pct": 0.5135951638221741,
+     "base_rate": 0.005571719522839686
+    },
+    "rule_evening": {
+     "pr_auc": 0.11245383420761443,
+     "roc_auc": 0.7179354111617434,
+     "precision_top10pct": 0.027148664343786294,
+     "fire_capture_top10pct": 0.5367572903633118,
+     "base_rate": 0.005571719522839686
+    }
+   },
+   "2024": {
+    "rule_viirs": {
+     "pr_auc": 0.03390037496019428,
+     "roc_auc": 0.8283751338048855,
+     "precision_top10pct": 0.022139953542392565,
+     "fire_capture_top10pct": 0.41310539841651917,
+     "base_rate": 0.0052007564736688975
+    },
+    "rule_evening": {
+     "pr_auc": 0.17812762931511383,
+     "roc_auc": 0.6917116773476222,
+     "precision_top10pct": 0.022938443670150986,
+     "fire_capture_top10pct": 0.5099714994430542,
+     "base_rate": 0.0052007564736688975
+    }
+   },
+   "2025": {
+    "rule_viirs": {
+     "pr_auc": 0.11599618759596536,
+     "roc_auc": 0.8793919141197646,
+     "precision_top10pct": 0.05524099883855981,
+     "fire_capture_top10pct": 0.40874573588371277,
+     "base_rate": 0.015376782077393075
+    },
+    "rule_evening": {
+     "pr_auc": 0.3276428019527784,
+     "roc_auc": 0.8578373564218783,
+     "precision_top10pct": 0.09872241579558652,
+     "fire_capture_top10pct": 0.7232259511947632,
+     "base_rate": 0.015376782077393075
+    }
+   }
+  },
+  "positive_cell_days": {
+   "2023": 766,
+   "2024": 715,
+   "2025": 2114
+  }
+ }
+}

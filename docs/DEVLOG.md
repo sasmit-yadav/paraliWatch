@@ -5,6 +5,18 @@ Decisions and findings, newest first. Each entry says what changed and why.
 
 
 
+## Evening fires (GK2A)
+
+- **Timing.** Of the large-fire pixels GK2A saw between 12:00 and 18:00, 76% came after 15:00 in 2023
+  and 99% in 2024 and 2025, after the daytime VIIRS passes. The fall in VIIRS counts is therefore not
+  an equal fall in burning.
+- **A control that did its job.** The first run showed "fires" on days without burning: cloud edges.
+  They were colder than the ground around them, so pixels more than 1 K colder are dropped. The rule
+  was chosen on the 2025 control days and used unchanged on 2023 and 2024.
+- **Forecast.** Evening fires add nothing to the VIIRS forecast (0.280 both ways). For large evening
+  fires, a simple rule (last 3 days, cell and neighbours) beats a model trained on one season
+  (PR-AUC 0.328 vs 0.212). The live model is unchanged.
+
 ## Model benchmark, two satellites live, user guide
 
 - **Benchmark.** LambdaRank, CatBoost and random forest, each on one and two satellites, chosen on

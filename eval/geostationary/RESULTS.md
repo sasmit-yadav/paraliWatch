@@ -56,7 +56,7 @@ pixels per image in every control hour. The finding is the test row at that same
 
 ## Next
 
-Done: the whole 2025 season, in [SEASON.md](SEASON.md). It confirms the timing and adds a cloud rule
+Done: three whole seasons, in [SEASON.md](SEASON.md). They confirm the timing and add a cloud rule
 this test did not need, because these five days were clear.
 
 Reproduce: `python -m parali.detect.geostationary --download` (~700 MB). Data: GK2A AMI by KMA, on

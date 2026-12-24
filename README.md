@@ -41,6 +41,16 @@ wheat-residue season (1 Apr - 31 May), where 2025 saw 3.4x as many detected fire
 season, a wheat model scores 0.527 against 0.461 for the best simple rule, and the paddy model
 transfers as it is (0.530) ([results](eval/wheat/RESULTS.md)).
 
+**When the large fires burn (2023-2025, experiment):** the daytime VIIRS passes come at about
+12:50-14:30. A geostationary satellite (GK2A) that looks every 10 minutes shows that large fires moved
+past them: **76%** of its large-fire pixels between 12:00 and 18:00 came after 15:00 in 2023, and
+**99%** in 2024 and 2025. In the same years VIIRS daytime detections fell by 86%, so that fall cannot
+be read as an equal fall in burning. See [Evening fires](eval/geostationary/SEASON.md). Adding these
+fires to the forecast does not improve it, but a simple rule on them finds 72% of the next large
+evening fires in the top 10% of cells, against 41% for the forecast ([results](eval/evening/RESULTS.md)).
+
+![Large-fire pixels by hour in 2023, 2024 and 2025](docs/images/evening_fires.svg)
+
 **Smoke reaching Delhi (2025 test):** weather plus upwind fires predicts Delhi's daily PM2.5 with
 an average error of 32.6 µg/m³ (weather alone 33.2, season average 34.7; smoky weeks 46.7 vs
 49.5). Crop fires added an estimated **7-13%** of Delhi's PM2.5 over the season and **10-21%** in
@@ -148,7 +158,7 @@ bash deploy/huggingface/deploy.sh <hf-user>/<space>   # public demo (see docs/OP
 uv run python -m parali data    # downloads ~330 MB of FIRMS archives, boundaries, weather (~5 min)
 uv run python -m parali train   # trains, evaluates, writes eval/ and data/demo/ (~2 min)
 uv run python -m parali.pipeline.places   # village/block/tehsil names per area -> data/demo/places.parquet
-uv run pytest                   # 60 tests (model tests skip unless the optional groups are installed)
+uv run pytest                   # 76 tests (model tests skip unless the optional groups are installed)
 ```
 
 ## How it works
@@ -179,8 +189,9 @@ Architecture: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 
 ## Honest limitations
 
-- It predicts **satellite-detected** fires. Detected daytime fires fell ~17x from 2021 to 2025 while
-  night detections rose, so some burning may be happening when the satellite is not overhead.
+- It predicts **satellite-detected** fires. Detected daytime fires fell ~17x from 2021 to 2025, but
+  since 2024 nearly all the large fires GK2A sees come after the daytime passes
+  ([Evening fires](eval/geostationary/SEASON.md)). How much total burning changed is not known.
 - The 2025 test season was much quieter than the training seasons.
 - Weather adds little because training used observed weather; live mode uses forecast weather
   for the coming days, a small mismatch.

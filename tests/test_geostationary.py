@@ -6,6 +6,7 @@ import pandas as pd
 import pytest
 
 from parali.detect import geostationary as g
+from parali.detect import geostationary_check as check
 from parali.detect import geostationary_season as gs
 
 
@@ -103,3 +104,12 @@ def test_cloud_edge_is_not_a_fire(tmp_path, monkeypatch):
     assert g.contrast("d", "0900")[30, 30] > 10
     strict = g.contrast("d", "0900", gs.COLDEST)
     assert strict[10, 10] > 10 and np.isnan(strict[30, 30])
+
+
+def test_year_change_counts_clear_sky_not_images():
+    clear = np.full((40, 2), 100)
+    even = (np.tile([2, 2], (40, 1)), clear)
+    late = (np.tile([1, 9], (40, 1)), clear)
+    assert check.year_change(even, late) == [0.4, 0.4, 0.4]
+    # Half the midday sky was cloudy: the same fires per clear pixel, so no change.
+    assert check.share(np.tile([1, 2], (40, 1)), np.tile([50, 100], (40, 1))) == 0.5

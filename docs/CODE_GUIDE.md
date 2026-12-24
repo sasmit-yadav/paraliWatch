@@ -383,6 +383,15 @@ if offline support and more screens arrive.
   the +1,000 offset of newer processing baselines, masks clouds/shadows with the SCL layer.
 - `nbr(img)`: normalised burn ratio.
 
+### `geostationary*.py`: when the large fires burn (GK2A, an experiment)
+
+| File | What it does |
+| --- | --- |
+| `geostationary.py` | reads the north-west corner of each GK2A image (first ~1 MB), turns it into fire power per pixel; the first five-day test |
+| `geostationary_season.py` | whole seasons 2023-2025: `baseline()` (median of nearby days at the same time), the cloud rule, `evening_share()`, matches with VIIRS |
+| `geostationary_check.py` | adds fires of known power to real images to test every hour; change between years |
+| `geostationary_chart.py` | draws `docs/images/evening_fires.svg` |
+
 ### `hidden.py` (367 lines): possible unreported burns
 
 | Function | What it does |

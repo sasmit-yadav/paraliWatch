@@ -20,5 +20,6 @@
 | [Changes, December 2026](../CHANGES.md) | Everything changed after the product review |
 
 Results: [`eval/RESULTS.md`](../eval/RESULTS.md) (forecast), [`eval/satellites/`](../eval/satellites/RESULTS.md)
-(NOAA-20), [`eval/wheat/`](../eval/wheat/RESULTS.md) (wheat season),
+(NOAA-20), [`eval/geostationary/`](../eval/geostationary/SEASON.md) (evening fires, GK2A), [`eval/evening/`](../eval/evening/RESULTS.md) (evening fires in the forecast),
+[`eval/wheat/`](../eval/wheat/RESULTS.md) (wheat season),
 [`eval/challengers/`](../eval/challengers/RESULTS.md) (LambdaRank, CatBoost, random forest).

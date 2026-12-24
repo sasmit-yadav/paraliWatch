@@ -42,7 +42,8 @@
 
 - [x] Live mode: pull today's fires with a FIRMS key and forecast the current season ([Live mode](LIVE.md))
 - [ ] Weather forecast (next 3 days) as features, not only observed weather
-- [ ] Geostationary fire detections to reduce the satellite-timing blind spot
+- [x] Geostationary fire detections (GK2A, 2023-2025): large fires now burn after the daytime VIIRS passes ([results](../eval/geostationary/SEASON.md)). Not in live mode
+- [ ] Evening-fire layer in live mode, using the simple rule ([why not the model](../eval/evening/RESULTS.md)); first check how late live GK2A images arrive
 - [ ] Separate forecasts for day +1, +2, +3
 - [ ] Conformal intervals on each cell's probability
 - [x] Deploy demo mode to Hugging Face Spaces (script ready: `deploy/huggingface/deploy.sh`)

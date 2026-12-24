@@ -51,8 +51,10 @@ the dashboard needs are committed in `data/demo/`.
 VIIRS on S-NPP passes over Punjab around 13:30 and 01:30 local time. Daytime detections fell about
 17x from 2021 to 2025, while **night-time detections roughly doubled** (from ~200-300 to 420-556)
 and their share rose from under 1% to 8%. That pattern is consistent with some burning moving away
-from the early-afternoon overpass, but our data alone cannot separate a real fall in burning from a
-shift in timing.
+from the early-afternoon overpass. GK2A, a geostationary satellite that looks every 10 minutes,
+confirms it for large fires: 76% of those it saw between 12:00 and 18:00 came after 15:00 in 2023,
+99% in 2024 and 2025 ([Evening fires](../eval/geostationary/SEASON.md)). It cannot see small fires, so
+how much total burning changed is still not known.
 
 What this means for the project:
 
@@ -60,8 +62,8 @@ What this means for the project:
 - The 2025 test season is far quieter than the training seasons. The model still beats every
   simple rule on it, but absolute probabilities from a busy year should not be compared with a
   quiet one.
-- Planned: add geostationary fire detections (e.g. from INSAT-3D/3DR), which observe every 15-30
-  minutes, and the second VIIRS satellite (NOAA-20) if its archive becomes available for these years.
+- GK2A detections (2023-2025) are an experiment; the live forecast does not use them. The images are
+  free on AWS (`noaa-gk2a-pds`, Korea Meteorological Administration), from February 2023.
 
 ## Reproducibility
 
