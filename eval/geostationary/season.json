@@ -1,0 +1,182 @@
+{
+ "threshold_mw": 55,
+ "study_pixels": 7526,
+ "masked_control_hot_pixels": 9,
+ "per_image_by_hour_ist": {
+  "season": {
+   "12": 0.019,
+   "13": 0.013,
+   "14": 0.083,
+   "15": 0.488,
+   "16": 7.157,
+   "17": 2.908,
+   "18": 0.024,
+   "19": 0.03,
+   "20": 0.0
+  },
+  "control": {
+   "12": 0.0,
+   "13": 0.0,
+   "14": 0.0,
+   "15": 0.0,
+   "16": 0.0,
+   "17": 0.028,
+   "18": 0.0,
+   "19": 0.0,
+   "20": 0.0
+  }
+ },
+ "clear_share_by_hour": {
+  "12": 0.84,
+  "13": 0.84,
+  "14": 0.85,
+  "15": 0.87,
+  "16": 0.89,
+  "17": 0.9,
+  "18": 0.91,
+  "19": 0.91,
+  "20": 0.91
+ },
+ "all_61_days": {
+  "days": 61,
+  "midday_12_15": 0.04,
+  "evening_15_18": 3.54,
+  "evening_share": [
+   0.989,
+   0.974,
+   0.997
+  ],
+  "evening_pixel_days": 1275,
+  "no_viirs_share": 0.409,
+  "no_viirs_share_if_unrelated": 0.633,
+  "forecast_top10pct_share": 0.425
+ },
+ "without_the_5_test_days": {
+  "days": 56,
+  "midday_12_15": 0.04,
+  "evening_15_18": 2.32,
+  "evening_share": [
+   0.983,
+   0.959,
+   0.997
+  ],
+  "evening_pixel_days": 796,
+  "no_viirs_share": 0.413,
+  "no_viirs_share_if_unrelated": 0.651,
+  "forecast_top10pct_share": 0.437
+ },
+ "cloudless_days_only": {
+  "days": 43,
+  "midday_12_15": 0.03,
+  "evening_15_18": 4.1,
+  "evening_share": [
+   0.992,
+   0.979,
+   0.999
+  ],
+  "evening_pixel_days": 1130,
+  "no_viirs_share": 0.416,
+  "no_viirs_share_if_unrelated": 0.627,
+  "forecast_top10pct_share": 0.407
+ },
+ "cloudless_days_without_the_5": {
+  "days": 38,
+  "midday_12_15": 0.03,
+  "evening_15_18": 2.56,
+  "evening_share": [
+   0.987,
+   0.962,
+   0.999
+  ],
+  "evening_pixel_days": 651,
+  "no_viirs_share": 0.425,
+  "no_viirs_share_if_unrelated": 0.644,
+  "forecast_top10pct_share": 0.412
+ },
+ "periods": {
+  "1-15 Oct": {
+   "days": 15,
+   "midday_12_15": 0.05,
+   "evening_15_18": 0.12,
+   "evening_share": [
+    0.714,
+    0.697,
+    1.0
+   ],
+   "evening_pixel_days": 4,
+   "no_viirs_share": 1.0,
+   "no_viirs_share_if_unrelated": 1.0,
+   "forecast_top10pct_share": 0.0
+  },
+  "16-31 Oct": {
+   "days": 16,
+   "midday_12_15": 0.02,
+   "evening_15_18": 1.84,
+   "evening_share": [
+    0.991,
+    0.973,
+    1.0
+   ],
+   "evening_pixel_days": 201,
+   "no_viirs_share": 0.393,
+   "no_viirs_share_if_unrelated": 0.684,
+   "forecast_top10pct_share": 0.539
+  },
+  "1-15 Nov": {
+   "days": 15,
+   "midday_12_15": 0.04,
+   "evening_15_18": 11.22,
+   "evening_share": [
+    0.996,
+    0.988,
+    1.0
+   ],
+   "evening_pixel_days": 1047,
+   "no_viirs_share": 0.405,
+   "no_viirs_share_if_unrelated": 0.618,
+   "forecast_top10pct_share": 0.398
+  },
+  "16-30 Nov": {
+   "days": 15,
+   "midday_12_15": 0.05,
+   "evening_15_18": 0.24,
+   "evening_share": [
+    0.821,
+    0.618,
+    1.0
+   ],
+   "evening_pixel_days": 23,
+   "no_viirs_share": 0.652,
+   "no_viirs_share_if_unrelated": 0.826,
+   "forecast_top10pct_share": 0.524
+  }
+ },
+ "other_thresholds": {
+  "40": {
+   "evening_share": [
+    0.99,
+    0.981,
+    0.995
+   ],
+   "control_max_hour": 0.056
+  },
+  "75": {
+   "evening_share": [
+    0.985,
+    0.96,
+    0.998
+   ],
+   "control_max_hour": 0.0
+  },
+  "100": {
+   "evening_share": [
+    0.978,
+    0.935,
+    1.0
+   ],
+   "control_max_hour": 0.0
+  }
+ },
+ "days_vs_viirs_spearman": 0.82,
+ "pixels_hot_on_10_or_more_days": 0
+}
