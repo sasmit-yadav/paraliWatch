@@ -1,3 +1,5 @@
+<p align="center"><img src="../parali/app/static/brand/logo.svg" alt="Parali Watch: crop-residue fire risk, Punjab and Haryana" width="560"></p>
+
 # Parali Watch user guide
 
 Parali Watch tells district teams in Punjab and Haryana **where crop-residue fires are likely in

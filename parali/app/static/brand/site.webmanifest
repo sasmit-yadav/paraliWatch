@@ -1,0 +1,14 @@
+{
+  "name": "Parali Watch",
+  "short_name": "Parali Watch",
+  "description": "Next-3-day crop-residue fire risk for Punjab and Haryana, by district, block and village.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#050505",
+  "theme_color": "#0a0a0a",
+  "icons": [
+    { "src": "/static/brand/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/static/brand/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/static/brand/favicon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ]
+}

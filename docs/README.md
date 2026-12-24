@@ -1,3 +1,5 @@
+<p align="center"><img src="../parali/app/static/brand/logo.svg" alt="Parali Watch: crop-residue fire risk, Punjab and Haryana" width="560"></p>
+
 # Documentation
 
 | Document | Read it for |

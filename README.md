@@ -1,3 +1,5 @@
+<p align="center"><img src="parali/app/static/brand/logo.svg" alt="Parali Watch: crop-residue fire risk, Punjab and Haryana" width="760"></p>
+
 # paraliWatch
 
 **Parali Watch forecasts where crop-residue (paddy straw) fires are likely in Punjab and Haryana
@@ -9,7 +11,7 @@ and Hindi, and exposes all of this as tools for AI assistants through an MCP ser
 
 **Live demo:** <https://parali.sasmit.me> (replay of the 2025 season).
 
-![Dashboard: fire risk by hexagon, with the reasons for a selected cell](docs/images/dashboard.png)
+![Dashboard: today in Sangrur district, where to act first, and the fire-risk map](docs/images/dashboard.png)
 
 ## Why
 
@@ -158,7 +160,7 @@ bash deploy/huggingface/deploy.sh <hf-user>/<space>   # public demo (see docs/OP
 uv run python -m parali data    # downloads ~330 MB of FIRMS archives, boundaries, weather (~5 min)
 uv run python -m parali train   # trains, evaluates, writes eval/ and data/demo/ (~2 min)
 uv run python -m parali.pipeline.places   # village/block/tehsil names per area -> data/demo/places.parquet
-uv run pytest                   # 76 tests (model tests skip unless the optional groups are installed)
+uv run pytest                   # 77 tests (model tests skip unless the optional groups are installed)
 ```
 
 ## How it works

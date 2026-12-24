@@ -1,5 +1,7 @@
 """API tests against the committed demo data (no downloads needed)."""
 
+import re
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -69,3 +71,12 @@ def test_season_timeline_covers_every_forecast_day(meta):
     assert [r["date"] for r in rows] == meta["dates"]
     assert all(r["fires"] >= 0 and r["expected_cells"] >= 0 for r in rows)
     assert sum(r["fires"] for r in rows) > 0
+
+
+def test_page_uses_the_logo_and_every_brand_file_is_served():
+    page = client.get("/").text
+    files = set(re.findall(r"/static/brand/[\w.-]+", page))
+    assert {"/static/brand/mark.svg", "/static/brand/wordmark.svg", "/static/brand/og.png"} <= files
+    icons = [i["src"] for i in client.get("/static/brand/site.webmanifest").json()["icons"]]
+    for path in [*files, *icons, "/favicon.ico"]:
+        assert client.get(path).status_code == 200, path

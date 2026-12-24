@@ -5,7 +5,7 @@ season shows the model works on unseen data. It does not help anyone today. Live
 same saved model on **this season's satellite data**, refreshed every few hours, so the map shows
 tomorrow's likely fires. The 2025 replay stays in the dashboard as the scored evidence.
 
-![Live 2026: today's risk map, with the switch to the 2025 replay in the header](images/live.png)
+![Live 2026: the risk map for Tarn Taran, with the switch to the 2025 replay in the header](images/live.png)
 
 Code: [`parali/live.py`](../parali/live.py) (build) and
 [`parali/app/seasons.py`](../parali/app/seasons.py) (which season the API serves).
