@@ -149,3 +149,14 @@ def test_rebuild_keeps_reasons_of_unchanged_rows(monkeypatch, tmp_path):
     assert explained == [6, 1]  # only the changed row
     pd.testing.assert_frame_equal(again.iloc[:5], first.iloc[:5], check_categorical=False)
     assert again["reason1_shap"].iloc[5] == pytest.approx(0.9)
+
+
+def test_model_files_keep_their_line_ends():
+    """git archive on Windows (how the server gets the code) must not rewrite the models."""
+    if not (config.ROOT / ".git").exists():
+        pytest.skip("not a git checkout")
+    names = [p.relative_to(config.ROOT).as_posix() for p in config.MODELS_DIR.rglob("*.txt")]
+    out = subprocess.run(
+        ["git", "check-attr", "text", "--", *names], cwd=config.ROOT, capture_output=True, text=True
+    ).stdout.splitlines()
+    assert len(out) == len(names) > 0 and all(line.endswith("text: unset") for line in out)

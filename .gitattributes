@@ -1,0 +1,2 @@
+# LightGBM models break on Linux if a Windows checkout or archive turns their line ends into CRLF
+models/**/*.txt -text
